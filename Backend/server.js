@@ -3,6 +3,21 @@ const express = require("express");
 const cors = require("cors");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const adminUserRoutes = require("./routes/adminUserRoutes");
+const categoryRoutes = require("./routes/categoryRoutes");
+const adminCategoryRoutes = require("./routes/adminCategoryRoutes");
+const collectionRoutes = require("./routes/collectionRoutes");
+const adminCollectionRoutes = require("./routes/adminCollectionRoutes");
+const productRoutes = require("./routes/productRoutes");
+const adminProductRoutes = require("./routes/adminProductRoutes");
+const adminUploadRoutes = require("./routes/adminUploadRoutes");
+const cartRoutes = require("./routes/cartRoutes");
+const wishlistRoutes = require("./routes/wishlistRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
+const adminReviewRoutes = require("./routes/adminReviewRoutes");
+const couponRoutes = require("./routes/couponRoutes");
+const adminCouponRoutes = require("./routes/adminCouponRoutes");
 const errorMiddleware = require("./Middleware/errorMiddleware");
 const { generalApiLimiter } = require("./Middleware/rateLimitMiddleware");
 const { sendError } = require("./utils/apiResponse");
@@ -45,6 +60,21 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/admin/users", adminUserRoutes);
+app.use("/api/categories", categoryRoutes);
+app.use("/api/admin/categories", adminCategoryRoutes);
+app.use("/api/collections", collectionRoutes);
+app.use("/api/admin/collections", adminCollectionRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/admin/products", adminProductRoutes);
+app.use("/api/admin/uploads", adminUploadRoutes);
+app.use("/api/cart", cartRoutes);
+app.use("/api/wishlist", wishlistRoutes);
+app.use("/api/reviews", reviewRoutes);
+app.use("/api/admin/reviews", adminReviewRoutes);
+app.use("/api/coupons", couponRoutes);
+app.use("/api/admin/coupons", adminCouponRoutes);
 
 // 404 handler for unmatched routes
 app.use((req, res) => {

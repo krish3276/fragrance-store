@@ -1,0 +1,584 @@
+const mongoose = require("mongoose");
+const { v2: cloudinary } = require("cloudinary");
+const Product = require("../Models/product");
+const Category = require("../Models/category");
+const Collection = require("../Models/collection");
+const Review = require("../Models/review");
+const AppError = require("../utils/AppError");
+const { sendSuccess } = require("../utils/apiResponse");
+const { parsePagination, buildMeta, resolveSort, escapeRegex } = require("../utils/pagination");
+
+const PRODUCT_SORT_MAP = {
+    newest: { createdAt: -1 },
+    price_asc: { "variants.price": 1, createdAt: -1 },
+    price_desc: { "variants.price": -1, createdAt: -1 },
+    name_asc: { name: 1 }
+};
+
+const UPLOAD_FOLDER_MAP = {
+    product: "fragrance-store/products",
+    category: "fragrance-store/categories",
+    collection: "fragrance-store/collections",
+    banner: "fragrance-store/banners"
+};
+
+const validateNonNegativeSafeInt = (value, fieldName) => {
+    if (!Number.isSafeInteger(value) || value < 0) {
+        throw new AppError(
+            `${fieldName} must be a non-negative safe integer`,
+            400,
+            "VALIDATION_ERROR",
+            [{ field: fieldName, message: `${fieldName} must be a non-negative safe integer` }]
+        );
+    }
+};
+
+/**
+ * GET /api/products
+ * Public listing with search, filters, $elemMatch multi-variant price range, sort, and pagination.
+ */
+const listProducts = async (req, res, next) => {
+    try {
+        const { page, limit, skip } = parsePagination(req.query);
+        const sort = resolveSort(req.query.sort, PRODUCT_SORT_MAP, "newest");
+
+        const filter = { isActive: true };
+
+        if (req.query.search) {
+            const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
+            filter.$or = [{ name: regex }, { description: regex }, { fragranceFamily: regex }];
+        }
+
+        if (req.query.category) {
+            const rawCategory = String(req.query.category).trim();
+            if (mongoose.Types.ObjectId.isValid(rawCategory)) {
+                filter.category = rawCategory;
+            } else {
+                const catDoc = await Category.findOne({
+                    slug: rawCategory.toLowerCase(),
+                    isActive: true
+                }).select("_id");
+                if (!catDoc) {
+                    return sendSuccess(res, {
+                        statusCode: 200,
+                        message: "Products fetched successfully",
+                        data: { products: [] },
+                        meta: buildMeta(page, limit, 0)
+                    });
+                }
+                filter.category = catDoc._id;
+            }
+        }
+
+        if (req.query.collection) {
+            const rawCollection = String(req.query.collection).trim();
+            if (mongoose.Types.ObjectId.isValid(rawCollection)) {
+                filter.collections = rawCollection;
+            } else {
+                const colDoc = await Collection.findOne({
+                    slug: rawCollection.toLowerCase(),
+                    isActive: true
+                }).select("_id");
+                if (!colDoc) {
+                    return sendSuccess(res, {
+                        statusCode: 200,
+                        message: "Products fetched successfully",
+                        data: { products: [] },
+                        meta: buildMeta(page, limit, 0)
+                    });
+                }
+                filter.collections = colDoc._id;
+            }
+        }
+
+        if (req.query.gender) {
+            if (!["Men", "Women", "Unisex"].includes(req.query.gender)) {
+                throw new AppError("Invalid gender filter", 400, "VALIDATION_ERROR");
+            }
+            filter.gender = req.query.gender;
+        }
+
+        if (req.query.fragranceFamily) {
+            filter.fragranceFamily = new RegExp(
+                `^${escapeRegex(String(req.query.fragranceFamily).trim())}$`,
+                "i"
+            );
+        }
+
+        if (req.query.isFeatured !== undefined) {
+            filter.isFeatured = req.query.isFeatured === "true";
+        }
+
+        if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
+            const priceQuery = {};
+            if (req.query.minPrice !== undefined) {
+                const minPrice = Number(req.query.minPrice);
+                validateNonNegativeSafeInt(minPrice, "minPrice");
+                priceQuery.$gte = minPrice;
+            }
+            if (req.query.maxPrice !== undefined) {
+                const maxPrice = Number(req.query.maxPrice);
+                validateNonNegativeSafeInt(maxPrice, "maxPrice");
+                priceQuery.$lte = maxPrice;
+            }
+            if (priceQuery.$gte !== undefined && priceQuery.$lte !== undefined && priceQuery.$gte > priceQuery.$lte) {
+                throw new AppError("minPrice cannot exceed maxPrice", 400, "VALIDATION_ERROR");
+            }
+            filter.variants = { $elemMatch: { price: priceQuery } };
+        }
+
+        const [products, total] = await Promise.all([
+            Product.find(filter)
+                .populate("category", "name slug")
+                .populate("collections", "name slug")
+                .sort(sort)
+                .skip(skip)
+                .limit(limit),
+            Product.countDocuments(filter)
+        ]);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Products fetched successfully",
+            data: { products },
+            meta: buildMeta(page, limit, total)
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/products/:slug
+ * Returns active product by slug with dynamically aggregated approved review stats.
+ */
+const getProductBySlug = async (req, res, next) => {
+    try {
+        const product = await Product.findOne({
+            slug: String(req.params.slug).trim().toLowerCase(),
+            isActive: true
+        })
+            .populate("category", "name slug")
+            .populate("collections", "name slug");
+
+        if (!product) {
+            throw new AppError("Product not found", 404, "NOT_FOUND");
+        }
+
+        const [reviewStats] = await Review.aggregate([
+            { $match: { product: product._id, isApproved: true } },
+            {
+                $group: {
+                    _id: "$product",
+                    avgRating: { $avg: "$rating" },
+                    totalReviews: { $sum: 1 }
+                }
+            }
+        ]);
+
+        const avgRating = reviewStats ? Number(reviewStats.avgRating.toFixed(2)) : 0;
+        const totalReviews = reviewStats ? reviewStats.totalReviews : 0;
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Product fetched successfully",
+            data: { product, avgRating, totalReviews }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/admin/products
+ */
+const adminListProducts = async (req, res, next) => {
+    try {
+        const { page, limit, skip } = parsePagination(req.query);
+        const filter = {};
+
+        if (req.query.search) {
+            const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
+            filter.$or = [{ name: regex }, { slug: regex }, { "variants.sku": regex }];
+        }
+
+        if (req.query.category) {
+            if (!mongoose.Types.ObjectId.isValid(req.query.category)) {
+                throw new AppError("Invalid category filter", 400, "INVALID_ID");
+            }
+            filter.category = req.query.category;
+        }
+
+        if (req.query.isActive !== undefined) {
+            filter.isActive = req.query.isActive === "true";
+        }
+
+        const [products, total] = await Promise.all([
+            Product.find(filter)
+                .populate("category", "name slug")
+                .populate("collections", "name slug")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            Product.countDocuments(filter)
+        ]);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Products fetched successfully",
+            data: { products },
+            meta: buildMeta(page, limit, total)
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/admin/products/:productId
+ */
+const adminGetProduct = async (req, res, next) => {
+    try {
+        const { productId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            throw new AppError("Invalid productId", 400, "INVALID_ID");
+        }
+
+        const product = await Product.findById(productId)
+            .populate("category", "name slug")
+            .populate("collections", "name slug");
+
+        if (!product) {
+            throw new AppError("Product not found", 404, "NOT_FOUND");
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Product fetched successfully",
+            data: { product }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * POST /api/admin/products
+ */
+const createProduct = async (req, res, next) => {
+    try {
+        const {
+            name,
+            slug,
+            description,
+            category,
+            collections,
+            gender,
+            fragranceFamily,
+            topNotes,
+            middleNotes,
+            baseNotes,
+            images,
+            variants,
+            isFeatured,
+            isActive
+        } = req.body;
+
+        if (!name || !slug || !description || !category || !gender || !fragranceFamily) {
+            throw new AppError(
+                "name, slug, description, category, gender, and fragranceFamily are required",
+                400,
+                "VALIDATION_ERROR"
+            );
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(category)) {
+            throw new AppError("Invalid category id", 400, "INVALID_ID");
+        }
+
+        const categoryExists = await Category.exists({ _id: category });
+        if (!categoryExists) {
+            throw new AppError("Referenced category does not exist", 404, "NOT_FOUND");
+        }
+
+        if (Array.isArray(collections) && collections.length > 0) {
+            const invalidCollection = collections.some((id) => !mongoose.Types.ObjectId.isValid(id));
+            if (invalidCollection) {
+                throw new AppError("Invalid collection id in collections", 400, "INVALID_ID");
+            }
+            const foundCount = await Collection.countDocuments({ _id: { $in: collections } });
+            if (foundCount !== new Set(collections.map(String)).size) {
+                throw new AppError("One or more referenced collections do not exist", 404, "NOT_FOUND");
+            }
+        }
+
+        if (!Array.isArray(variants) || variants.length === 0) {
+            throw new AppError("Product must have at least one variant", 400, "VALIDATION_ERROR");
+        }
+
+        const sanitizedVariants = variants.map((v, idx) => {
+            validateNonNegativeSafeInt(v.price, `variants[${idx}].price`);
+            const stockVal = v.stock === undefined ? 0 : v.stock;
+            validateNonNegativeSafeInt(stockVal, `variants[${idx}].stock`);
+            return {
+                size: String(v.size || "").trim(),
+                sku: String(v.sku || "").trim().toUpperCase(),
+                price: v.price,
+                stock: stockVal
+            };
+        });
+
+        const product = await Product.create({
+            name: String(name).trim(),
+            slug: String(slug).trim().toLowerCase(),
+            description: String(description).trim(),
+            category,
+            collections: Array.isArray(collections) ? collections : [],
+            gender,
+            fragranceFamily: String(fragranceFamily).trim(),
+            topNotes: Array.isArray(topNotes) ? topNotes : [],
+            middleNotes: Array.isArray(middleNotes) ? middleNotes : [],
+            baseNotes: Array.isArray(baseNotes) ? baseNotes : [],
+            images: Array.isArray(images) ? images : [],
+            variants: sanitizedVariants,
+            isFeatured: Boolean(isFeatured),
+            isActive: isActive !== undefined ? Boolean(isActive) : true
+        });
+
+        return sendSuccess(res, {
+            statusCode: 201,
+            message: "Product created successfully",
+            data: { product }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * PUT /api/admin/products/:productId
+ * Updates product metadata/variants while rejecting direct stock overwrites on existing variants.
+ */
+const updateProduct = async (req, res, next) => {
+    try {
+        const { productId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            throw new AppError("Invalid productId", 400, "INVALID_ID");
+        }
+
+        const existingProduct = await Product.findById(productId);
+        if (!existingProduct) {
+            throw new AppError("Product not found", 404, "NOT_FOUND");
+        }
+
+        const updatableFields = [
+            "name",
+            "slug",
+            "description",
+            "category",
+            "collections",
+            "gender",
+            "fragranceFamily",
+            "topNotes",
+            "middleNotes",
+            "baseNotes",
+            "images",
+            "isFeatured",
+            "isActive"
+        ];
+
+        for (const field of updatableFields) {
+            if (req.body[field] !== undefined) {
+                existingProduct[field] = req.body[field];
+            }
+        }
+
+        if (req.body.variants !== undefined) {
+            if (!Array.isArray(req.body.variants) || req.body.variants.length === 0) {
+                throw new AppError("Product must have at least one variant", 400, "VALIDATION_ERROR");
+            }
+
+            const existingById = new Map(
+                existingProduct.variants.map((v) => [String(v._id), v])
+            );
+
+            const nextVariants = req.body.variants.map((incoming, idx) => {
+                validateNonNegativeSafeInt(incoming.price, `variants[${idx}].price`);
+
+                const matchedExisting = incoming._id
+                    ? existingById.get(String(incoming._id))
+                    : null;
+
+                if (matchedExisting) {
+                    if (incoming.stock !== undefined && incoming.stock !== matchedExisting.stock) {
+                        throw new AppError(
+                            "Direct stock overwrites on existing variants are forbidden. Use PATCH /api/admin/products/:productId/variants/:variantId/stock.",
+                            400,
+                            "STOCK_UPDATE_FORBIDDEN"
+                        );
+                    }
+
+                    return {
+                        _id: matchedExisting._id,
+                        size: String(incoming.size || matchedExisting.size).trim(),
+                        sku: String(incoming.sku || matchedExisting.sku).trim().toUpperCase(),
+                        price: incoming.price,
+                        stock: matchedExisting.stock
+                    };
+                }
+
+                const newStock = incoming.stock === undefined ? 0 : incoming.stock;
+                validateNonNegativeSafeInt(newStock, `variants[${idx}].stock`);
+                return {
+                    size: String(incoming.size || "").trim(),
+                    sku: String(incoming.sku || "").trim().toUpperCase(),
+                    price: incoming.price,
+                    stock: newStock
+                };
+            });
+
+            existingProduct.variants = nextVariants;
+        }
+
+        await existingProduct.save();
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Product updated successfully",
+            data: { product: existingProduct }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * PATCH /api/admin/products/:productId/variants/:variantId/stock
+ * Dedicated atomic stock update endpoint for a single variant.
+ */
+const updateVariantStock = async (req, res, next) => {
+    try {
+        const { productId, variantId } = req.params;
+        const { stock } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(productId) || !mongoose.Types.ObjectId.isValid(variantId)) {
+            throw new AppError("Invalid productId or variantId", 400, "INVALID_ID");
+        }
+
+        validateNonNegativeSafeInt(stock, "stock");
+
+        const product = await Product.findOneAndUpdate(
+            { _id: productId, "variants._id": variantId },
+            { $set: { "variants.$.stock": stock } },
+            { new: true, runValidators: true }
+        );
+
+        if (!product) {
+            throw new AppError("Product or variant not found", 404, "NOT_FOUND");
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Variant stock updated successfully",
+            data: { product }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * DELETE /api/admin/products/:productId
+ * Soft-deactivates the product (isActive: false).
+ */
+const deleteProduct = async (req, res, next) => {
+    try {
+        const { productId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(productId)) {
+            throw new AppError("Invalid productId", 400, "INVALID_ID");
+        }
+
+        const product = await Product.findByIdAndUpdate(
+            productId,
+            { $set: { isActive: false } },
+            { new: true }
+        );
+
+        if (!product) {
+            throw new AppError("Product not found", 404, "NOT_FOUND");
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Product deactivated successfully",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * POST /api/admin/uploads/signature
+ * Generates signed Cloudinary upload parameters using server-allowlisted folder & format constraints.
+ */
+const getUploadSignature = async (req, res, next) => {
+    try {
+        const { type } = req.body;
+        const folder = UPLOAD_FOLDER_MAP[type];
+
+        if (!folder) {
+            throw new AppError(
+                `Invalid upload type. Allowed: ${Object.keys(UPLOAD_FOLDER_MAP).join(", ")}`,
+                400,
+                "VALIDATION_ERROR"
+            );
+        }
+
+        const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+        const apiKey = process.env.CLOUDINARY_API_KEY;
+        const apiSecret = process.env.CLOUDINARY_API_SECRET;
+
+        if (!cloudName || !apiKey || !apiSecret) {
+            throw new AppError("Cloudinary credentials are not configured", 500, "CLOUDINARY_NOT_CONFIGURED");
+        }
+
+        const timestamp = Math.floor(Date.now() / 1000);
+        const allowedFormats = ["jpg", "jpeg", "png", "webp"];
+        const paramsToSign = {
+            timestamp,
+            folder,
+            allowed_formats: allowedFormats.join(",")
+        };
+
+        const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Upload signature generated successfully",
+            data: {
+                timestamp,
+                signature,
+                apiKey,
+                cloudName,
+                folder,
+                allowedFormats,
+                maxFileSize: 5 * 1024 * 1024
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+module.exports = {
+    listProducts,
+    getProductBySlug,
+    adminListProducts,
+    adminGetProduct,
+    createProduct,
+    updateProduct,
+    updateVariantStock,
+    deleteProduct,
+    getUploadSignature
+};
