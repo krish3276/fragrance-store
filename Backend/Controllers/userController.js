@@ -42,7 +42,7 @@ const updateProfile = async (req, res, next) => {
         const user = await User.findByIdAndUpdate(
             req.userId,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         ).select(SAFE_USER_SELECT);
 
         if (!user) {
@@ -103,7 +103,7 @@ const addAddress = async (req, res, next) => {
             return User.findByIdAndUpdate(
                 req.userId,
                 { $push: { addresses: newAddress } },
-                { new: true, runValidators: true, session }
+                { returnDocument: "after", runValidators: true, session }
             ).select("addresses");
         });
 
@@ -199,7 +199,7 @@ const deleteAddress = async (req, res, next) => {
         const updatedUser = await User.findOneAndUpdate(
             { _id: req.userId, "addresses._id": addressId },
             { $pull: { addresses: { _id: addressId } } },
-            { new: true }
+            { returnDocument: "after" }
         ).select("addresses");
 
         if (!updatedUser) {
@@ -330,7 +330,7 @@ const adminUpdateUserStatus = async (req, res, next) => {
             await Counter.findOneAndUpdate(
                 { name: "admin_status_lock" },
                 { $inc: { seq: 1 } },
-                { upsert: true, new: true, session }
+                { upsert: true, returnDocument: "after", session }
             );
 
             const targetUser = await User.findById(userId).select(SAFE_USER_SELECT).session(session);
@@ -364,7 +364,7 @@ const adminUpdateUserStatus = async (req, res, next) => {
                     $set: { isActive },
                     $inc: { tokenVersion: 1 }
                 },
-                { new: true, session }
+                { returnDocument: "after", session }
             ).select(SAFE_USER_SELECT);
         });
 

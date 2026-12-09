@@ -100,7 +100,7 @@ const login = async (req, res, next) => {
         const normalizedEmail = String(email).trim().toLowerCase();
 
         const user = await User.findOne({ email: normalizedEmail }).select(
-            "+password -resetPasswordToken -resetPasswordExpires"
+            "-resetPasswordToken -resetPasswordExpires"
         );
 
         if (!user) {
@@ -186,7 +186,7 @@ const changePassword = async (req, res, next) => {
             });
         }
 
-        const userWithSecret = await User.findById(req.userId).select("+password tokenVersion isActive");
+        const userWithSecret = await User.findById(req.userId).select("password tokenVersion isActive");
 
         if (!userWithSecret) {
             return sendError(res, {
@@ -227,7 +227,7 @@ const changePassword = async (req, res, next) => {
                 $inc: { tokenVersion: 1 },
                 $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 }
             },
-            { new: true }
+            { returnDocument: "after" }
         ).select("-password -resetPasswordToken -resetPasswordExpires");
 
         if (!updatedUser) {
@@ -345,7 +345,7 @@ const resetPassword = async (req, res, next) => {
                 $inc: { tokenVersion: 1 },
                 $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 }
             },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (!updatedUser) {

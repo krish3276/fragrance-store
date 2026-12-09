@@ -49,7 +49,7 @@ const addToWishlist = async (req, res, next) => {
             await Wishlist.findOneAndUpdate(
                 { user: req.userId },
                 { $addToSet: { products: productId } },
-                { upsert: true, new: true }
+                { upsert: true, returnDocument: "after" }
             );
         } catch (error) {
             if (error.code === 11000) {

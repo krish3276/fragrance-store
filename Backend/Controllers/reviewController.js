@@ -139,7 +139,7 @@ const updateOwnReview = async (req, res, next) => {
         const review = await Review.findOneAndUpdate(
             { _id: reviewId, user: req.userId },
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!review) {
@@ -238,7 +238,7 @@ const adminUpdateReviewApproval = async (req, res, next) => {
         const review = await Review.findByIdAndUpdate(
             reviewId,
             { $set: { isApproved } },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (!review) {

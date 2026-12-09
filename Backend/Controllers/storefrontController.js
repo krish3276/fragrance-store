@@ -1,0 +1,375 @@
+const crypto = require("crypto");
+const mongoose = require("mongoose");
+const SiteContent = require("../Models/siteContent");
+const StoreSettings = require("../Models/storeSettings");
+const ContactMessage = require("../Models/contactMessage");
+const NewsletterSubscriber = require("../Models/newsletterSubscriber");
+const AppError = require("../utils/AppError");
+const { sendSuccess } = require("../utils/apiResponse");
+const { parsePagination, buildMeta } = require("../utils/pagination");
+const { sendEmail } = require("../utils/email");
+
+const CONTACT_STATUS_MAP = {
+    new: "New",
+    New: "New",
+    in_progress: "InProgress",
+    InProgress: "InProgress",
+    resolved: "Resolved",
+    Resolved: "Resolved"
+};
+
+/**
+ * GET /api/content
+ */
+const getPublicContent = async (req, res, next) => {
+    try {
+        const content = await SiteContent.findOne({ key: "homepage", isActive: true });
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Site content fetched successfully",
+            data: {
+                content: content || {
+                    key: "homepage",
+                    announcementBar: { enabled: false, text: "", link: "" },
+                    heroBanners: [],
+                    featuredSections: {},
+                    isActive: true
+                }
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * PUT /api/admin/content
+ */
+const adminUpdateContent = async (req, res, next) => {
+    try {
+        const update = {};
+        if (req.body.announcementBar !== undefined) update.announcementBar = req.body.announcementBar;
+        if (req.body.heroBanners !== undefined) update.heroBanners = req.body.heroBanners;
+        if (req.body.featuredSections !== undefined) update.featuredSections = req.body.featuredSections;
+        if (req.body.isActive !== undefined) update.isActive = Boolean(req.body.isActive);
+
+        const content = await SiteContent.findOneAndUpdate(
+            { key: "homepage" },
+            { $set: { key: "homepage", ...update } },
+            { upsert: true, returnDocument: "after", runValidators: true }
+        );
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Site content updated successfully",
+            data: { content }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/settings
+ */
+const getPublicSettings = async (req, res, next) => {
+    try {
+        const settings = await StoreSettings.findOne({ key: "global" });
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Store settings fetched successfully",
+            data: {
+                settings: settings || {
+                    key: "global",
+                    defaultShippingCharge: 4900,
+                    freeShippingThreshold: 99900,
+                    codEnabled: true,
+                    storeName: "Fragrance Store",
+                    supportEmail: "",
+                    supportPhone: "",
+                    storeAddress: ""
+                }
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * PUT /api/admin/settings
+ */
+const adminUpdateSettings = async (req, res, next) => {
+    try {
+        const update = {};
+
+        if (req.body.defaultShippingCharge !== undefined) {
+            if (!Number.isSafeInteger(req.body.defaultShippingCharge) || req.body.defaultShippingCharge < 0) {
+                throw new AppError(
+                    "defaultShippingCharge must be a non-negative safe integer in paise",
+                    400,
+                    "VALIDATION_ERROR"
+                );
+            }
+            update.defaultShippingCharge = req.body.defaultShippingCharge;
+        }
+
+        if (req.body.freeShippingThreshold !== undefined) {
+            if (!Number.isSafeInteger(req.body.freeShippingThreshold) || req.body.freeShippingThreshold < 0) {
+                throw new AppError(
+                    "freeShippingThreshold must be a non-negative safe integer in paise",
+                    400,
+                    "VALIDATION_ERROR"
+                );
+            }
+            update.freeShippingThreshold = req.body.freeShippingThreshold;
+        }
+
+        if (req.body.codEnabled !== undefined) {
+            if (typeof req.body.codEnabled !== "boolean") {
+                throw new AppError("codEnabled must be a boolean", 400, "VALIDATION_ERROR");
+            }
+            update.codEnabled = req.body.codEnabled;
+        }
+
+        if (req.body.storeName !== undefined) update.storeName = String(req.body.storeName).trim();
+        if (req.body.supportEmail !== undefined) update.supportEmail = String(req.body.supportEmail).trim().toLowerCase();
+        if (req.body.supportPhone !== undefined) update.supportPhone = String(req.body.supportPhone).trim();
+        if (req.body.storeAddress !== undefined) update.storeAddress = String(req.body.storeAddress).trim();
+
+        const settings = await StoreSettings.findOneAndUpdate(
+            { key: "global" },
+            { $set: { key: "global", ...update } },
+            { upsert: true, returnDocument: "after", runValidators: true }
+        );
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Store settings updated successfully",
+            data: { settings }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * POST /api/contact
+ */
+const submitContact = async (req, res, next) => {
+    try {
+        const { name, email, subject, message } = req.body;
+        if (!name || !email || !subject || !message) {
+            throw new AppError("name, email, subject, and message are required", 400, "VALIDATION_ERROR");
+        }
+
+        await ContactMessage.create({
+            name: String(name).trim(),
+            email: String(email).trim().toLowerCase(),
+            subject: String(subject).trim(),
+            message: String(message).trim()
+        });
+
+        return sendSuccess(res, {
+            statusCode: 201,
+            message: "Your inquiry has been submitted. We will get back to you shortly.",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/admin/contact
+ */
+const adminListContacts = async (req, res, next) => {
+    try {
+        const { page, limit, skip } = parsePagination(req.query);
+        const filter = {};
+
+        if (req.query.status) {
+            const mapped = CONTACT_STATUS_MAP[req.query.status];
+            if (!mapped) {
+                throw new AppError("Invalid contact status filter", 400, "VALIDATION_ERROR");
+            }
+            filter.status = mapped;
+        }
+
+        const [messages, total] = await Promise.all([
+            ContactMessage.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            ContactMessage.countDocuments(filter)
+        ]);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Contact messages fetched successfully",
+            data: { messages },
+            meta: buildMeta(page, limit, total)
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * PATCH /api/admin/contact/:id
+ */
+const adminUpdateContactStatus = async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            throw new AppError("Invalid contact message id", 400, "INVALID_ID");
+        }
+
+        const mappedStatus = CONTACT_STATUS_MAP[req.body?.status];
+        if (!mappedStatus) {
+            throw new AppError("status must be New, InProgress, or Resolved", 400, "VALIDATION_ERROR");
+        }
+
+        const contactMessage = await ContactMessage.findByIdAndUpdate(
+            id,
+            { $set: { status: mappedStatus } },
+            { returnDocument: "after" }
+        );
+
+        if (!contactMessage) {
+            throw new AppError("Contact message not found", 404, "NOT_FOUND");
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Contact message status updated",
+            data: { contactMessage }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * POST /api/newsletter/subscribe
+ */
+const subscribeNewsletter = async (req, res, next) => {
+    try {
+        const { email } = req.body;
+        if (!email || !String(email).trim()) {
+            throw new AppError("Valid email is required", 400, "VALIDATION_ERROR");
+        }
+
+        const normalizedEmail = String(email).trim().toLowerCase();
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        const unsubscribeTokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+
+        await NewsletterSubscriber.findOneAndUpdate(
+            { email: normalizedEmail },
+            {
+                $set: {
+                    email: normalizedEmail,
+                    isSubscribed: true,
+                    unsubscribeTokenHash,
+                    subscribedAt: new Date()
+                }
+            },
+            { upsert: true, returnDocument: "after" }
+        );
+
+        const frontendBaseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+        const unsubscribeUrl = `${frontendBaseUrl}/newsletter/unsubscribe?token=${rawToken}`;
+
+        await sendEmail({
+            to: normalizedEmail,
+            subject: "Welcome to our Fragrance Newsletter",
+            text: `Thank you for subscribing! You can unsubscribe anytime at: ${unsubscribeUrl}`,
+            html: `<p>Thank you for subscribing!</p><p>You can <a href="${unsubscribeUrl}">unsubscribe anytime</a>.</p>`
+        });
+
+        return sendSuccess(res, {
+            statusCode: 201,
+            message: "Subscribed to newsletter successfully",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * POST /api/newsletter/unsubscribe
+ */
+const unsubscribeNewsletter = async (req, res, next) => {
+    try {
+        const token = req.body?.token || req.query?.token;
+        if (!token || !String(token).trim()) {
+            throw new AppError("Unsubscribe token is required", 400, "VALIDATION_ERROR");
+        }
+
+        const unsubscribeTokenHash = crypto
+            .createHash("sha256")
+            .update(String(token).trim())
+            .digest("hex");
+
+        const updated = await NewsletterSubscriber.findOneAndUpdate(
+            { unsubscribeTokenHash, isSubscribed: true },
+            { $set: { isSubscribed: false } },
+            { returnDocument: "after" }
+        );
+
+        if (!updated) {
+            throw new AppError("Invalid or already used unsubscribe token", 400, "INVALID_UNSUBSCRIBE_TOKEN");
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Unsubscribed from newsletter successfully",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/admin/newsletter
+ */
+const adminListSubscribers = async (req, res, next) => {
+    try {
+        const { page, limit, skip } = parsePagination(req.query);
+        const filter = {};
+
+        if (req.query.isSubscribed !== undefined) {
+            filter.isSubscribed = req.query.isSubscribed === "true";
+        }
+
+        const [subscribers, total] = await Promise.all([
+            NewsletterSubscriber.find(filter)
+                .select("-unsubscribeTokenHash")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            NewsletterSubscriber.countDocuments(filter)
+        ]);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Newsletter subscribers fetched successfully",
+            data: { subscribers },
+            meta: buildMeta(page, limit, total)
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+module.exports = {
+    getPublicContent,
+    adminUpdateContent,
+    getPublicSettings,
+    adminUpdateSettings,
+    submitContact,
+    adminListContacts,
+    adminUpdateContactStatus,
+    subscribeNewsletter,
+    unsubscribeNewsletter,
+    adminListSubscribers
+};

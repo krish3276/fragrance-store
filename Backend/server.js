@@ -18,6 +18,14 @@ const reviewRoutes = require("./routes/reviewRoutes");
 const adminReviewRoutes = require("./routes/adminReviewRoutes");
 const couponRoutes = require("./routes/couponRoutes");
 const adminCouponRoutes = require("./routes/adminCouponRoutes");
+const orderRoutes = require("./routes/orderRoutes");
+const adminOrderRoutes = require("./routes/adminOrderRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
+const storefrontRoutes = require("./routes/storefrontRoutes");
+const adminStorefrontRoutes = require("./routes/adminStorefrontRoutes");
+const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
+const { handleRazorpayWebhook } = require("./Controllers/paymentController");
+const { startBackgroundWorkers } = require("./workers/backgroundWorkers");
 const errorMiddleware = require("./Middleware/errorMiddleware");
 const { generalApiLimiter } = require("./Middleware/rateLimitMiddleware");
 const { sendError } = require("./utils/apiResponse");
@@ -48,7 +56,13 @@ app.use(
     })
 );
 
-// Note: Razorpay webhook raw-body parser will be mounted on /api/payments/razorpay/webhook before express.json()
+// Mount Razorpay webhook raw-body parser BEFORE express.json() so HMAC verification receives exact bytes
+app.post(
+    "/api/payments/razorpay/webhook",
+    express.raw({ type: "application/json" }),
+    handleRazorpayWebhook
+);
+
 app.use(express.json());
 
 // General API rate limiter (excluding Razorpay webhook)
@@ -75,6 +89,12 @@ app.use("/api/reviews", reviewRoutes);
 app.use("/api/admin/reviews", adminReviewRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/admin/coupons", adminCouponRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/admin/orders", adminOrderRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/admin/dashboard", adminDashboardRoutes);
+app.use("/api/admin", adminStorefrontRoutes);
+app.use("/api", storefrontRoutes);
 
 // 404 handler for unmatched routes
 app.use((req, res) => {
@@ -91,6 +111,7 @@ app.use(errorMiddleware);
 const startServer = async () => {
     try {
         await connectDB();
+        startBackgroundWorkers();
 
         const PORT = process.env.PORT || 5000;
 

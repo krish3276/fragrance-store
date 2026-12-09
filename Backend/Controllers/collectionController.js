@@ -92,7 +92,7 @@ const updateCollection = async (req, res, next) => {
         const collection = await Collection.findByIdAndUpdate(
             collectionId,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!collection) {
@@ -123,7 +123,7 @@ const deleteCollection = async (req, res, next) => {
         const collection = await Collection.findByIdAndUpdate(
             collectionId,
             { $set: { isActive: false } },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (!collection) {

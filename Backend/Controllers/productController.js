@@ -470,7 +470,7 @@ const updateVariantStock = async (req, res, next) => {
         const product = await Product.findOneAndUpdate(
             { _id: productId, "variants._id": variantId },
             { $set: { "variants.$.stock": stock } },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!product) {
@@ -501,7 +501,7 @@ const deleteProduct = async (req, res, next) => {
         const product = await Product.findByIdAndUpdate(
             productId,
             { $set: { isActive: false } },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (!product) {

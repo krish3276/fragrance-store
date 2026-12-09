@@ -70,7 +70,7 @@ const normalizeCartDuplicates = async (cart) => {
         const updated = await Cart.findOneAndUpdate(
             { _id: current._id, __v: current.__v },
             { $set: { items: mergedItems }, $inc: { __v: 1 } },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         if (updated) {
@@ -228,7 +228,7 @@ const addToCart = async (req, res, next) => {
                             __v: 1
                         }
                     },
-                    { new: true }
+                    { returnDocument: "after" }
                 );
             } else {
                 updatedCart = await Cart.findOneAndUpdate(
@@ -247,7 +247,7 @@ const addToCart = async (req, res, next) => {
                         },
                         $inc: { __v: 1 }
                     },
-                    { new: true }
+                    { returnDocument: "after" }
                 );
             }
 
@@ -329,7 +329,7 @@ const updateCartItemQuantity = async (req, res, next) => {
                     $set: { "items.$.quantity": quantity },
                     $inc: { __v: 1 }
                 },
-                { new: true }
+                { returnDocument: "after" }
             );
 
             if (updatedCart) {
@@ -372,7 +372,7 @@ const removeCartItem = async (req, res, next) => {
                 $pull: { items: { product: productId, variantId } },
                 $inc: { __v: 1 }
             },
-            { new: true }
+            { returnDocument: "after" }
         );
 
         const data = await buildCartResponseData(updatedCart);

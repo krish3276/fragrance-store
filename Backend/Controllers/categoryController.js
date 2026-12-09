@@ -93,7 +93,7 @@ const updateCategory = async (req, res, next) => {
         const category = await Category.findByIdAndUpdate(
             categoryId,
             { $set: updates },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!category) {
