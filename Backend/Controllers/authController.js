@@ -1,181 +1,376 @@
-const User = require("../Models/user");
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const User = require("../Models/user");
+const { sendSuccess, sendError } = require("../utils/apiResponse");
+const { sendEmail } = require("../utils/email");
 
-// SIGNUP CONTROLLER
-const signup = async (req, res) => {
+const signAuthToken = (user) =>
+    jwt.sign(
+        {
+            id: user._id,
+            tokenVersion: user.tokenVersion ?? 0
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
+    );
+
+/**
+ * POST /api/auth/signup
+ * Registers a new customer account (role is always hardcoded to "customer").
+ */
+const signup = async (req, res, next) => {
     try {
-        // 1. Get data from frontend
-        const { name, email, password } = req.body;
+        const { name, email, password, phone } = req.body;
 
-        // 2. Check required fields
         if (!name || !email || !password) {
-            return res.status(400).json({
-                success: false,
-                message: "All fields are required"
+            return sendError(res, {
+                statusCode: 400,
+                message: "Name, email, and password are required",
+                errorCode: "VALIDATION_ERROR"
             });
         }
 
-        // 3. Normalize email remove space from start and end also convert to lower case
-        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedEmail = String(email).trim().toLowerCase();
 
-        // 4. Validate password length
-        if (password.length < 6) {
-            return res.status(400).json({
-                success: false,
-                message: "Password must be at least 6 characters"
+        if (String(password).length < 6) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "Password must be at least 6 characters",
+                errorCode: "VALIDATION_ERROR",
+                errors: [{ field: "password", message: "Password must be at least 6 characters" }]
             });
         }
 
-        // 5. Check whether email already exists
-        const existingUser = await User.findOne({
-            email: normalizedEmail
-        });
-
+        const existingUser = await User.findOne({ email: normalizedEmail });
         if (existingUser) {
-            return res.status(409).json({
-                success: false,
-                message: "Email already registered"
+            return sendError(res, {
+                statusCode: 409,
+                message: "Email already registered",
+                errorCode: "EMAIL_EXISTS"
             });
         }
 
-        // 6. Hash password using bcrypt
-        const hashedPassword = await bcrypt.hash(password, 10);
+        const hashedPassword = await bcrypt.hash(String(password), 10);
 
-        // 7. Create user in MongoDB
         const newUser = await User.create({
-            name: name.trim(),
+            name: String(name).trim(),
             email: normalizedEmail,
-            password: hashedPassword
+            password: hashedPassword,
+            phone: phone ? String(phone).trim() : undefined,
+            role: "customer"
         });
 
-        // 8. Send response to frontend
-        return res.status(201).json({
-            success: true,
+        const token = signAuthToken(newUser);
+
+        return sendSuccess(res, {
+            statusCode: 201,
             message: "User registered successfully",
-            user: {
-                id: newUser._id,
-                name: newUser.name,
-                email: newUser.email
+            data: {
+                token,
+                user: {
+                    id: newUser._id,
+                    name: newUser.name,
+                    email: newUser.email,
+                    role: newUser.role
+                }
             }
         });
-
     } catch (error) {
-
-        // Handle duplicate email error
-        if (error.code === 11000) {
-            return res.status(409).json({
-                success: false,
-                message: "Email already registered"
-            });
-        }
-
-        console.error("Signup Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
+        return next(error);
     }
 };
 
-
-const login = async (req, res) => {
+/**
+ * POST /api/auth/login
+ * Authenticates an active user and returns a tokenVersion-bound JWT.
+ */
+const login = async (req, res, next) => {
     try {
-        // 1. Get email and password from frontend
         const { email, password } = req.body;
 
-        // 2. Validate input
         if (!email || !password) {
-            return res.status(400).json({
-                success: false,
-                message: "Email and password are required"
+            return sendError(res, {
+                statusCode: 400,
+                message: "Email and password are required",
+                errorCode: "VALIDATION_ERROR"
             });
         }
 
-        // 3. Normalize email
-        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedEmail = String(email).trim().toLowerCase();
 
-        // 4. Find user in MongoDB
-        const user = await User.findOne({
-            email: normalizedEmail
-        });
+        const user = await User.findOne({ email: normalizedEmail }).select(
+            "+password -resetPasswordToken -resetPasswordExpires"
+        );
 
-        // 5. Check whether user exists
         if (!user) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid email or password"
+            return sendError(res, {
+                statusCode: 401,
+                message: "Invalid email or password",
+                errorCode: "INVALID_CREDENTIALS"
             });
         }
 
-        // 6. Compare entered password with hashed password
-        const isPasswordCorrect = await bcrypt.compare(
-            password,
-            user.password
-        );
+        if (!user.isActive) {
+            return sendError(res, {
+                statusCode: 403,
+                message: "Your account has been deactivated",
+                errorCode: "ACCOUNT_DISABLED"
+            });
+        }
 
+        const isPasswordCorrect = await bcrypt.compare(String(password), user.password);
         if (!isPasswordCorrect) {
-            return res.status(401).json({
-                success: false,
-                message: "Invalid email or password"
+            return sendError(res, {
+                statusCode: 401,
+                message: "Invalid email or password",
+                errorCode: "INVALID_CREDENTIALS"
             });
         }
 
-        // 7. Generate JWT token
-        const token = jwt.sign(
-            { id: user._id },
-            process.env.JWT_SECRET,
-            { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
-        );
+        const token = signAuthToken(user);
 
-        // 8. Send successful response
-        return res.status(200).json({
-            success: true,
+        return sendSuccess(res, {
+            statusCode: 200,
             message: "Login successful",
-            token,
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email
+            data: {
+                token,
+                user: {
+                    id: user._id,
+                    name: user.name,
+                    email: user.email,
+                    role: user.role
+                }
             }
         });
-
     } catch (error) {
-        console.error("Login Error:", error);
-
-        return res.status(500).json({
-            success: false,
-            message: "Internal server error"
-        });
+        return next(error);
     }
 };
 
+/**
+ * GET /api/auth/profile
+ * Returns the authenticated user's profile (without secrets).
+ */
 const getProfile = async (req, res) => {
-    try {
-        const user = await User.findById(req.userId).select("-password");
+    return sendSuccess(res, {
+        statusCode: 200,
+        message: "Profile fetched successfully",
+        data: { user: req.user }
+    });
+};
 
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
+/**
+ * PUT /api/auth/change-password
+ * Verifies currentPassword, atomically updates password + tokenVersion,
+ * invalidates any pending reset tokens, and returns a fresh JWT.
+ */
+const changePassword = async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "Current password and new password are required",
+                errorCode: "VALIDATION_ERROR"
             });
         }
 
-        res.status(200).json({
-            success: true,
-            message: "Profile fetched successfully",
-            user
-        });
+        if (String(newPassword).length < 6) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "New password must be at least 6 characters",
+                errorCode: "VALIDATION_ERROR",
+                errors: [{ field: "newPassword", message: "New password must be at least 6 characters" }]
+            });
+        }
 
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Server error",
-            error: error.message
+        const userWithSecret = await User.findById(req.userId).select("+password tokenVersion isActive");
+
+        if (!userWithSecret) {
+            return sendError(res, {
+                statusCode: 401,
+                message: "User account not found",
+                errorCode: "UNAUTHORIZED"
+            });
+        }
+
+        if (!userWithSecret.isActive) {
+            return sendError(res, {
+                statusCode: 403,
+                message: "Your account has been deactivated",
+                errorCode: "ACCOUNT_DISABLED"
+            });
+        }
+
+        const isMatch = await bcrypt.compare(String(currentPassword), userWithSecret.password);
+        if (!isMatch) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "Current password is incorrect",
+                errorCode: "INVALID_CURRENT_PASSWORD"
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(String(newPassword), 10);
+
+        const updatedUser = await User.findOneAndUpdate(
+            {
+                _id: req.userId,
+                isActive: true,
+                password: userWithSecret.password,
+                tokenVersion: userWithSecret.tokenVersion ?? 0
+            },
+            {
+                $set: { password: hashedPassword },
+                $inc: { tokenVersion: 1 },
+                $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 }
+            },
+            { new: true }
+        ).select("-password -resetPasswordToken -resetPasswordExpires");
+
+        if (!updatedUser) {
+            return sendError(res, {
+                statusCode: 409,
+                message: "Password was modified concurrently. Please log in and try again.",
+                errorCode: "CONCURRENT_PASSWORD_UPDATE"
+            });
+        }
+
+        const newToken = signAuthToken(updatedUser);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Password updated successfully",
+            data: { token: newToken }
         });
+    } catch (error) {
+        return next(error);
     }
 };
 
-// Export controller
-module.exports = { signup, login, getProfile };
+/**
+ * POST /api/auth/forgot-password
+ * Generates a single-use SHA-256-hashed reset token (15-min expiry) and emails the reset link.
+ */
+const forgotPassword = async (req, res, next) => {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "Email is required",
+                errorCode: "VALIDATION_ERROR"
+            });
+        }
+
+        const normalizedEmail = String(email).trim().toLowerCase();
+        const user = await User.findOne({ email: normalizedEmail, isActive: true });
+
+        if (user) {
+            const rawToken = crypto.randomBytes(32).toString("hex");
+            const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+            const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+            await User.updateOne(
+                { _id: user._id },
+                {
+                    $set: {
+                        resetPasswordToken: hashedToken,
+                        resetPasswordExpires: expiresAt
+                    }
+                }
+            );
+
+            const frontendBaseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+            const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
+
+            await sendEmail({
+                to: user.email,
+                subject: "Password Reset Request",
+                text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
+                html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
+            });
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "If an account with that email exists, a password reset link has been sent.",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * POST /api/auth/reset-password/:token
+ * Atomically consumes a valid reset token, updates password, and increments tokenVersion.
+ */
+const resetPassword = async (req, res, next) => {
+    try {
+        const { token } = req.params;
+        const { newPassword } = req.body;
+
+        if (!token || !newPassword) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "Reset token and new password are required",
+                errorCode: "VALIDATION_ERROR"
+            });
+        }
+
+        if (String(newPassword).length < 6) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "New password must be at least 6 characters",
+                errorCode: "VALIDATION_ERROR",
+                errors: [{ field: "newPassword", message: "New password must be at least 6 characters" }]
+            });
+        }
+
+        const hashedToken = crypto.createHash("sha256").update(String(token)).digest("hex");
+        const hashedPassword = await bcrypt.hash(String(newPassword), 10);
+
+        const updatedUser = await User.findOneAndUpdate(
+            {
+                resetPasswordToken: hashedToken,
+                resetPasswordExpires: { $gt: new Date() },
+                isActive: true
+            },
+            {
+                $set: { password: hashedPassword },
+                $inc: { tokenVersion: 1 },
+                $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 }
+            },
+            { new: true }
+        );
+
+        if (!updatedUser) {
+            return sendError(res, {
+                statusCode: 400,
+                message: "Reset token is invalid or has expired",
+                errorCode: "INVALID_OR_EXPIRED_RESET_TOKEN"
+            });
+        }
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Password has been reset successfully. Please log in with your new password.",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+module.exports = {
+    signup,
+    login,
+    getProfile,
+    changePassword,
+    forgotPassword,
+    resetPassword
+};

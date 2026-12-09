@@ -2,17 +2,26 @@ const express = require("express");
 
 const router = express.Router();
 
-// Import controller
-const { signup, login, getProfile } = require("../Controllers/authController");
+const {
+    signup,
+    login,
+    getProfile,
+    changePassword,
+    forgotPassword,
+    resetPassword
+} = require("../Controllers/authController");
 
 const authMiddleware = require("../Middleware/authmiddleware");
+const { authLimiter } = require("../Middleware/rateLimitMiddleware");
 
-// Signup API
-router.post("/signup", signup);
+// Public authentication routes (rate-limited)
+router.post("/signup", authLimiter, signup);
+router.post("/login", authLimiter, login);
+router.post("/forgot-password", authLimiter, forgotPassword);
+router.post("/reset-password/:token", authLimiter, resetPassword);
 
-//Login API
-router.post("/login", login);
+// Protected authentication routes
 router.get("/profile", authMiddleware, getProfile);
+router.put("/change-password", authMiddleware, changePassword);
 
-// Export router
 module.exports = router;
