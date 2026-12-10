@@ -21,7 +21,7 @@ import API, { formatPaise } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
-import heroBannerImg from "../assets/images (3).jpg";
+import heroBannerImg from "../assets/hero-banner.jpg";
 import atelierCraftImg from "../assets/atelier-craft.jpg";
 import discoverySetImg from "../assets/discovery-set.jpg";
 import PriceDisplay from "../components/PriceDisplay";
@@ -307,14 +307,14 @@ export default function HomePage() {
                     <img
                         src={heroBannerImg}
                         alt="Aurelia sunlit crystal Eau de Parfum bottle on warm travertine"
-                        className="w-full h-full object-cover object-center"
+                        className="w-full h-full object-cover object-center opacity-100"
                     />
                 </motion.div>
 
-                <div className="absolute inset-0 bg-gradient-to-r from-warm-ivory/95 via-warm-ivory/65 to-transparent" />
-                <div className="absolute inset-0 bg-gradient-to-t from-warm-ivory/75 via-transparent to-warm-ivory/25" />
+                <div className="absolute inset-0 bg-gradient-to-r from-warm-ivory/95 via-warm-ivory/80 to-warm-ivory/45" />
+                <div className="absolute inset-0 bg-gradient-to-t from-warm-ivory/85 via-transparent to-warm-ivory/35" />
 
-                <motion.div
+                <motion.div 
                     style={{ opacity: heroContentOpacity }}
                     className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 items-end gap-12"
                 >
