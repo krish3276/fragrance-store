@@ -19,6 +19,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import heroBannerImg from "../assets/hero-banner.jpg";
+import PriceDisplay from "../components/PriceDisplay";
 
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
 
@@ -381,10 +382,12 @@ export default function ProductDetailPage() {
                     {activeVariant && (
                         <div className="py-4 border-y border-outline-variant/70 flex items-center justify-between gap-4">
                             <div>
-                                <p className="font-headline text-3xl sm:text-4xl font-semibold text-on-surface tabular-nums">
-                                    {formatPaise(activeVariant.price)}
-                                </p>
-                                <p className="text-[11px] text-on-surface-variant mt-0.5">
+                                <PriceDisplay
+                                    price={activeVariant.price}
+                                    compareAtPrice={product.compareAtPrice}
+                                    size="lg"
+                                />
+                                <p className="text-[11px] text-on-surface-variant mt-1">
                                     Inclusive of all taxes • SKU: {activeVariant.sku}
                                 </p>
                             </div>

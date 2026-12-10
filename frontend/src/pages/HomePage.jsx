@@ -21,21 +21,22 @@ import API, { formatPaise } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
-import heroBannerImg from "../assets/hero-banner.jpg";
+import heroBannerImg from "../assets/images (3).jpg";
 import atelierCraftImg from "../assets/atelier-craft.jpg";
 import discoverySetImg from "../assets/discovery-set.jpg";
+import PriceDisplay from "../components/PriceDisplay";
 
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
 
 const DUMMY_IMAGES = {
-    offer1: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=80",
+    offer1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR1m3xxudZ4Il-vHFTCKFcOC1tY3SbHc682Zyz7oTw6PA&s=10",
     offer2: discoverySetImg,
-    cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSBGlH-wtgU0HR9IgpAZ7WSvTvE79CC7OsP9ueD1rk8eg&s=10",
+    cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQwjQEig7X04OtZTY1HE9Poj-w-lprfM11KVEcxYlrvg&s=10",
     cat2: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
-    cat3: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=800&q=80",
-    cat4: "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=800&q=80",
-    cat5: "https://images.unsplash.com/photo-1590736704728-f4730bb30770?auto=format&fit=crop&w=800&q=80",
-    cat6: "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=800&q=80",
+    cat3: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSu_Kqts46ZqhJdRlskDSWPv_XjzydeSdT8MQnDlFnXCw&s=10",
+    cat4: "https://assets.myntassets.com/w_412,q_50,,dpr_3,fl_progressive,f_webp/assets/images/2026/OCTOBER/29/f34d55eceb2142e7a2bd59a18feda378.jpg",
+    cat5: "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcRP4ygBgoiJUBT8GpToTHK_e_JItSp-47LBxUf7_CufSWO2uPhIik1XSBJA7uQkxRu-n9dQz8XLC2FGnvfid6ef1qLi5g6uXk9_GoPZx44-RIVux5kPRReo",
+    cat6: "https://m.media-amazon.com/images/I/610TaDa6EOL._AC_UF350,350_QL80_.jpg",
     discovery: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
     boutique: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQnLhWvnXNX9ExN7gF3FOnUELD3uU_DslB3xrkQ02z-Ew&s=10",
     rev1: "https://plus.unsplash.com/premium_photo-1679106770086-f4355693be1b?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
@@ -675,15 +676,12 @@ export default function HomePage() {
 
                                     <div className="flex flex-col gap-3 pt-2">
                                         {primaryVariant && (
-                                            <div className="flex items-baseline gap-2 tabular-nums">
-                                                <span className="text-base font-semibold text-on-surface">
-                                                    {formatPaise(primaryVariant.price)}
-                                                </span>
-                                                {product.compareAtPrice && (
-                                                    <span className="text-xs text-on-surface-variant line-through">
-                                                        {formatPaise(product.compareAtPrice)}
-                                                    </span>
-                                                )}
+                                            <div className="flex items-center justify-between gap-2">
+                                                <PriceDisplay
+                                                    price={primaryVariant.price}
+                                                    compareAtPrice={product.compareAtPrice}
+                                                    size="md"
+                                                />
                                                 <span className="font-label text-[10px] font-semibold uppercase text-primary-text">
                                                     {primaryVariant.size}
                                                 </span>

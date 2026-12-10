@@ -17,6 +17,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import heroBannerImg from "../assets/hero-banner.jpg";
+import PriceDisplay from "../components/PriceDisplay";
 
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
 
@@ -652,11 +653,13 @@ export default function ShopPage() {
 
                                                     <div className="flex flex-col gap-3 pt-2 border-t border-outline-variant/50">
                                                         {activeVariant && (
-                                                            <div className="flex items-center justify-between tabular-nums">
-                                                                <span className="text-base font-semibold text-on-surface">
-                                                                    {formatPaise(activeVariant.price)}
-                                                                </span>
-                                                                <span className="text-[11px] text-on-surface-variant">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <PriceDisplay
+                                                                    price={activeVariant.price}
+                                                                    compareAtPrice={product.compareAtPrice}
+                                                                    size="md"
+                                                                />
+                                                                <span className="text-[11px] text-on-surface-variant shrink-0">
                                                                     {activeVariant.stock > 0
                                                                         ? `${activeVariant.stock} in stock`
                                                                         : "Sold out"}

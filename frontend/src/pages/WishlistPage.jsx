@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import heroBannerImg from "../assets/hero-banner.jpg";
+import PriceDisplay from "../components/PriceDisplay";
 
 export default function WishlistPage() {
     const navigate = useNavigate();
@@ -136,10 +137,14 @@ export default function WishlistPage() {
                                                 </h2>
                                             </Link>
                                             {variant && (
-                                                <p className="text-xs text-on-surface-variant mt-1 tabular-nums">
-                                                    {variant.size} •{" "}
-                                                    <strong className="text-on-surface">{formatPaise(variant.price)}</strong>
-                                                </p>
+                                                <div className="mt-1.5 flex items-center justify-between gap-2">
+                                                    <PriceDisplay
+                                                        price={variant.price}
+                                                        compareAtPrice={product.compareAtPrice}
+                                                        size="md"
+                                                    />
+                                                    <span className="text-[11px] text-on-surface-variant">{variant.size}</span>
+                                                </div>
                                             )}
                                         </div>
 
