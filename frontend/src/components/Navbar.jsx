@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import {
     ChevronDown,
     Heart,
@@ -9,6 +10,7 @@ import {
     Package,
     Search,
     ShoppingBag,
+    Sparkles,
     User,
     X
 } from "lucide-react";
@@ -17,45 +19,156 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 
-const NAV_LINKS = [
-    { label: "Shop All", to: "/shop" },
-    { label: "Men", to: "/shop?gender=Men" },
-    { label: "Women", to: "/shop?gender=Women" },
-    { label: "Unisex", to: "/shop?gender=Unisex" },
-    { label: "Collections", to: "/collections" }
+const FRAGRANCES_AUDIENCE = [
+    {
+        title: "Men's Reserve",
+        subtitle: "Smoky oud, cedarwood & leather",
+        to: "/shop?audience=men"
+    },
+    {
+        title: "Women's Atelier",
+        subtitle: "Damask rose, mogra & warm amber",
+        to: "/shop?audience=women"
+    },
+    {
+        title: "Unisex Editions",
+        subtitle: "Saffron, bergamot & sandalwood",
+        to: "/shop?audience=unisex"
+    },
+    {
+        title: "All Fragrances",
+        subtitle: "Explore every Eau de Parfum bottle",
+        to: "/shop"
+    }
 ];
 
-export default function Navbar() {
+const FRAGRANCES_FORMATS = [
+    {
+        title: "Eau de Parfum Sprays",
+        subtitle: "50ml & 100ml signature atomizers",
+        tag: "POPULAR",
+        to: "/shop?format=edp"
+    },
+    {
+        title: "Extrait de Parfum",
+        subtitle: "30% pure oil concentration",
+        to: "/shop?format=extrait"
+    },
+    {
+        title: "Travel & Pocket Sprays",
+        subtitle: "10ml & 15ml refillable sprays",
+        to: "/shop?format=travel"
+    },
+    {
+        title: "Artisanal Attar Oils",
+        subtitle: "Alcohol-free concentrated botanicals",
+        to: "/shop?format=attar"
+    }
+];
+
+const OLFACTORY_NOTES = [
+    { title: "Oud & Smoky Resin", to: "/shop?family=oud" },
+    { title: "Floral & Mogra", to: "/shop?family=floral" },
+    { title: "Sandalwood & Cedar", to: "/shop?family=woody" },
+    { title: "Saffron & Warm Spice", to: "/shop?family=spicy" },
+    { title: "Bergamot & Fresh Citrus", to: "/shop?family=fresh" }
+];
+
+const COLLECTIONS_GRID = [
+    {
+        title: "Royal Oud Collection",
+        tag: "LUXURY",
+        subtitle: "Aged Assam & Cambodian oud blends",
+        to: "/collections/royal"
+    },
+    {
+        title: "Signature Line",
+        tag: "CORE",
+        subtitle: "Our timeless everyday Eau de Parfums",
+        to: "/collections/signature"
+    },
+    {
+        title: "Small-Batch Reserve",
+        tag: "LIMITED",
+        subtitle: "Numbered seasonal macerations",
+        to: "/collections/reserve"
+    },
+    {
+        title: "Botanical Soliflores",
+        tag: "ARTISANAL",
+        subtitle: "Single-flower distillations",
+        to: "/collections/botanical"
+    }
+];
+
+const GIFT_SETS_GRID = [
+    {
+        title: "Discovery Coffrets",
+        tag: "BESTSELLER",
+        subtitle: "5 × 5ml & 8 × 2ml sample spray boxes",
+        to: "/gifting/discovery"
+    },
+    {
+        title: "Luxury Gift Sets",
+        subtitle: "Full 100ml bottle + 15ml travel spray",
+        to: "/gifting/luxury-sets"
+    },
+    {
+        title: "Festive & Wedding Trousseau",
+        subtitle: "Custom engraved bottles & velvet coffrets",
+        to: "/gifting/bespoke"
+    },
+    {
+        title: "Digital & Physical Gift Cards",
+        subtitle: "Delivered instantly or in gold-foil sleeves",
+        to: "/gifting/cards"
+    }
+];
+
+export default function Navbar({ onOpenCart }) {
     const navigate = useNavigate();
+    const location = useLocation();
     const { user, logout } = useAuth();
     const { itemCount } = useCart();
     const { wishlistCount } = useWishlist();
 
     const [announcement, setAnnouncement] = useState(null);
+    const [scrolled, setScrolled] = useState(false);
+    const [activeMenu, setActiveMenu] = useState(null); // "fragrances" | "collections" | "gifts" | null
     const [mobileOpen, setMobileOpen] = useState(false);
+    const [mobileSection, setMobileSection] = useState("fragrances");
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
+    const headerRef = useRef(null);
     const accountMenuRef = useRef(null);
     const searchInputRef = useRef(null);
+
+    useEffect(() => {
+        const onScroll = () => setScrolled(window.scrollY > 20);
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
 
     useEffect(() => {
         let mounted = true;
         API.get("/content")
             .then((res) => {
-                if (mounted) {
-                    const bar = res.data?.data?.content?.announcementBar;
-                    if (bar?.enabled && bar?.text) {
-                        setAnnouncement(bar);
-                    }
-                }
+                if (!mounted) return;
+                const bar = res.data?.data?.content?.announcementBar;
+                if (bar?.enabled && bar?.text) setAnnouncement(bar);
             })
             .catch(() => {});
         return () => {
             mounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        setActiveMenu(null);
+        setMobileOpen(false);
+    }, [location.pathname, location.search]);
 
     useEffect(() => {
         if (searchOpen && searchInputRef.current) {
@@ -68,10 +181,34 @@ export default function Navbar() {
             if (accountMenuRef.current && !accountMenuRef.current.contains(e.target)) {
                 setAccountMenuOpen(false);
             }
+            if (headerRef.current && !headerRef.current.contains(e.target)) {
+                setActiveMenu(null);
+            }
+        };
+        const handleEscape = (e) => {
+            if (e.key === "Escape") {
+                setActiveMenu(null);
+                setAccountMenuOpen(false);
+                setSearchOpen(false);
+            }
         };
         document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
+        document.addEventListener("keydown", handleEscape);
+        return () => {
+            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener("keydown", handleEscape);
+        };
     }, []);
+
+    const closeAllMenus = () => {
+        setActiveMenu(null);
+        setMobileOpen(false);
+        setAccountMenuOpen(false);
+    };
+
+    const toggleDesktopMenu = (key) => {
+        setActiveMenu((prev) => (prev === key ? null : key));
+    };
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
@@ -82,317 +219,696 @@ export default function Navbar() {
     };
 
     const handleLogout = () => {
-        setAccountMenuOpen(false);
-        setMobileOpen(false);
+        closeAllMenus();
         logout();
         navigate("/");
     };
 
     return (
-        <header className="sticky top-0 z-40 w-full">
-            {/* Classic Top Announcement Strip */}
-            <div className="bg-charcoal text-on-charcoal px-4 py-2 text-center border-b border-gold-on-dark/20">
+        <header
+            ref={headerRef}
+            onMouseLeave={() => setActiveMenu(null)}
+            className="sticky top-0 z-40 w-full"
+        >
+            {/* Top Announcement Strip */}
+            <div className="bg-[#171513] text-[#C9A968] py-2 px-4 text-center border-b border-[#9A7B3E]/25">
                 {announcement ? (
                     <Link
                         to={announcement.link || "/shop"}
-                        className="font-label text-[11px] tracking-[0.18em] uppercase text-gold-on-dark hover:text-on-charcoal transition-colors"
+                        className="font-label text-[11px] tracking-[0.2em] uppercase hover:text-[#FAF8F5] transition-colors"
                     >
                         {announcement.text}
                     </Link>
                 ) : (
-                    <p className="font-label text-[11px] tracking-[0.18em] uppercase text-gold-on-dark">
-                        Complimentary Delivery Across India on Orders Above ₹999
+                    <p className="font-label text-[10px] sm:text-[11px] tracking-[0.2em] uppercase">
+                        Complimentary Pan-India Shipping Above ₹999 &nbsp;•&nbsp; Cash on Delivery &amp; UPI Available
                     </p>
                 )}
             </div>
 
-            {/* Main 3-Zone Classic Navigation Bar */}
-            <div className="bg-surface/95 backdrop-blur-md border-b border-outline-variant/70">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] grid grid-cols-3 lg:grid-cols-12 items-center gap-4">
-                    {/* Left: Mobile Menu Button + Desktop Nav Links */}
-                    <div className="lg:col-span-5 flex items-center gap-6">
+            {/* Main 3-Zone Header */}
+            <div
+                className={`relative transition-all duration-300 border-b border-[#E8E2D7] ${
+                    scrolled
+                        ? "bg-[#FAF8F5]/95 backdrop-blur-md shadow-[0_12px_32px_-20px_rgba(23,21,19,0.24)]"
+                        : "bg-[#FAF8F5]"
+                }`}
+            >
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[74px] grid grid-cols-3 lg:grid-cols-12 items-center gap-4">
+                    {/* Left: 4 Luxury Navigation Items */}
+                    <div className="lg:col-span-5 flex items-center">
                         <button
                             type="button"
                             onClick={() => setMobileOpen(true)}
                             aria-label="Open navigation menu"
-                            className="lg:hidden p-2 -ml-2 text-on-surface hover:text-primary-text transition-colors cursor-pointer"
+                            className="lg:hidden p-2 -ml-2 text-[#171513] hover:text-[#9A7B3E] transition-colors cursor-pointer"
                         >
                             <Menu className="w-5 h-5" />
                         </button>
 
                         <nav className="hidden lg:flex items-center gap-6" aria-label="Primary">
-                            {NAV_LINKS.map((item) => (
-                                <NavLink
-                                    key={item.label}
-                                    to={item.to}
-                                    className={({ isActive }) =>
-                                        `relative py-1 font-label text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors whitespace-nowrap ${
-                                            isActive
-                                                ? "text-on-surface after:absolute after:left-0 after:right-0 after:-bottom-0.5 after:h-[1.5px] after:bg-champagne-gold"
-                                                : "text-on-surface-variant hover:text-on-surface"
-                                        }`
-                                    }
-                                >
-                                    {item.label}
-                                </NavLink>
-                            ))}
+                            {[
+                                { key: "fragrances", label: "FRAGRANCES" },
+                                { key: "collections", label: "COLLECTIONS" },
+                                { key: "gifts", label: "GIFT SETS" }
+                            ].map((item) => {
+                                const isOpen = activeMenu === item.key;
+                                return (
+                                    <button
+                                        key={item.key}
+                                        type="button"
+                                        aria-expanded={isOpen}
+                                        onMouseEnter={() => setActiveMenu(item.key)}
+                                        onClick={() => toggleDesktopMenu(item.key)}
+                                        className={`relative py-5 inline-flex items-center gap-1 font-label text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors whitespace-nowrap cursor-pointer ${
+                                            isOpen
+                                                ? "text-[#9A7B3E] after:absolute after:left-0 after:right-0 after:bottom-3.5 after:h-[1.5px] after:bg-[#9A7B3E]"
+                                                : "text-[#171513] hover:text-[#9A7B3E]"
+                                        }`}
+                                    >
+                                        <span>{item.label}</span>
+                                        <ChevronDown
+                                            className={`w-3 h-3 transition-transform duration-200 ${
+                                                isOpen ? "rotate-180" : ""
+                                            }`}
+                                        />
+                                    </button>
+                                );
+                            })}
+
+                            <Link
+                                to="/atelier"
+                                onMouseEnter={() => setActiveMenu(null)}
+                                onClick={closeAllMenus}
+                                className={`relative py-5 font-label text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors whitespace-nowrap ${
+                                    location.pathname === "/atelier"
+                                        ? "text-[#9A7B3E]"
+                                        : "text-[#171513] hover:text-[#9A7B3E]"
+                                }`}
+                            >
+                                OUR ATELIER
+                            </Link>
                         </nav>
                     </div>
 
-                    {/* Center: Iconic Serif Brand Wordmark */}
+                    {/* Center Brand Lockup */}
                     <div className="lg:col-span-2 flex justify-center">
-                        <Link to="/" className="inline-flex flex-col items-center group">
-                            <span className="font-display text-2xl sm:text-[28px] font-semibold tracking-[0.26em] text-on-surface uppercase leading-none group-hover:text-primary-text transition-colors">
+                        <Link
+                            to="/"
+                            onClick={closeAllMenus}
+                            className="inline-flex flex-col items-center group"
+                        >
+                            <span className="font-display text-2xl sm:text-[30px] font-semibold tracking-[0.28em] text-[#171513] uppercase leading-none group-hover:text-[#9A7B3E] transition-colors">
                                 AURELIA
                             </span>
-                            <span className="font-label text-[8px] tracking-[0.38em] text-on-surface-variant uppercase mt-1">
-                                Maison de Parfum
+                            <span className="font-label text-[8px] tracking-[0.4em] text-[#171513]/70 uppercase mt-1">
+                                MAISON DE PARFUM
                             </span>
                         </Link>
                     </div>
 
-                    {/* Right: Utility Icons & Account */}
-                    <div className="lg:col-span-5 flex items-center justify-end gap-2 sm:gap-4">
-                        {/* Search Trigger */}
+                    {/* Right Utility Icons */}
+                    <div className="lg:col-span-5 flex items-center justify-end gap-2 sm:gap-3.5">
                         <button
                             type="button"
-                            onClick={() => setSearchOpen((prev) => !prev)}
+                            onClick={() => {
+                                setActiveMenu(null);
+                                setSearchOpen((prev) => !prev);
+                            }}
                             aria-label="Search fragrances"
-                            className="p-2 text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                            className="p-2 rounded-full text-[#171513] hover:text-[#9A7B3E] hover:bg-[#E8E2D7]/45 transition-colors cursor-pointer"
                         >
                             {searchOpen ? <X className="w-[18px] h-[18px]" /> : <Search className="w-[18px] h-[18px]" />}
                         </button>
 
-                        {/* Wishlist */}
                         <Link
                             to="/wishlist"
+                            onClick={closeAllMenus}
                             aria-label="Wishlist"
-                            className="relative p-2 text-on-surface-variant hover:text-on-surface transition-colors"
+                            className="relative p-2 rounded-full text-[#171513] hover:text-[#9A7B3E] hover:bg-[#E8E2D7]/45 transition-colors"
                         >
                             <Heart className="w-[18px] h-[18px]" />
                             {wishlistCount > 0 && (
-                                <span className="absolute top-1 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-champagne-gold text-on-primary text-[10px] font-semibold flex items-center justify-center leading-none">
+                                <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#9A7B3E] text-[#FAF8F5] text-[10px] font-semibold flex items-center justify-center leading-none tabular-nums">
                                     {wishlistCount}
                                 </span>
                             )}
                         </Link>
 
-                        {/* Account Dropdown / Sign In */}
                         {user ? (
                             <div className="relative hidden sm:block" ref={accountMenuRef}>
                                 <button
                                     type="button"
                                     onClick={() => setAccountMenuOpen((prev) => !prev)}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-on-surface hover:bg-surface-container-low transition-colors cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[#171513] hover:bg-[#E8E2D7]/45 transition-colors cursor-pointer"
                                 >
-                                    <User className="w-4 h-4 text-primary-text" />
-                                    <span className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] max-w-[100px] truncate">
+                                    <User className="w-4 h-4 text-[#9A7B3E]" />
+                                    <span className="font-label text-[11px] font-semibold uppercase tracking-[0.12em] max-w-[96px] truncate">
                                         {user.name?.split(" ")[0] || "Account"}
                                     </span>
-                                    <ChevronDown className="w-3.5 h-3.5 text-on-surface-variant" />
+                                    <ChevronDown className="w-3.5 h-3.5 text-[#171513]/70" />
                                 </button>
 
-                                {accountMenuOpen && (
-                                    <div className="absolute right-0 mt-2 w-52 bg-surface-container-lowest border border-outline-variant rounded-lg shadow-[0_16px_40px_-16px_rgba(27,27,27,0.2)] py-1.5 z-50">
-                                        <div className="px-4 py-2 border-b border-outline-variant/60">
-                                            <p className="text-xs font-semibold text-on-surface truncate">
-                                                {user.name}
-                                            </p>
-                                            <p className="text-[11px] text-on-surface-variant truncate">
-                                                {user.email}
-                                            </p>
-                                        </div>
-
-                                        <Link
-                                            to="/account"
-                                            onClick={() => setAccountMenuOpen(false)}
-                                            className="flex items-center gap-2.5 px-4 py-2 text-xs text-on-surface hover:bg-surface-container-low transition-colors"
+                                <AnimatePresence>
+                                    {accountMenuOpen && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                                            transition={{ duration: 0.16 }}
+                                            className="absolute right-0 mt-2 w-56 bg-[#FAF8F5] border border-[#E8E2D7] rounded-xl shadow-[0_20px_48px_-16px_rgba(23,21,19,0.22)] py-2 z-50"
                                         >
-                                            <User className="w-3.5 h-3.5 text-on-surface-variant" />
-                                            <span>My Profile</span>
-                                        </Link>
-
-                                        <Link
-                                            to="/orders"
-                                            onClick={() => setAccountMenuOpen(false)}
-                                            className="flex items-center gap-2.5 px-4 py-2 text-xs text-on-surface hover:bg-surface-container-low transition-colors"
-                                        >
-                                            <Package className="w-3.5 h-3.5 text-on-surface-variant" />
-                                            <span>My Orders</span>
-                                        </Link>
-
-                                        {user.role === "admin" && (
+                                            <div className="px-4 py-2.5 border-b border-[#E8E2D7]">
+                                                <p className="text-xs font-semibold text-[#171513] truncate">
+                                                    {user.name}
+                                                </p>
+                                                <p className="text-[11px] text-[#171513]/65 truncate">
+                                                    {user.email}
+                                                </p>
+                                            </div>
                                             <Link
-                                                to="/admin"
-                                                onClick={() => setAccountMenuOpen(false)}
-                                                className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-primary-text hover:bg-surface-container-low transition-colors"
+                                                to="/account"
+                                                onClick={closeAllMenus}
+                                                className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#171513] hover:bg-[#E8E2D7]/40 transition-colors"
                                             >
-                                                <LayoutDashboard className="w-3.5 h-3.5" />
-                                                <span>Admin Dashboard</span>
+                                                <User className="w-3.5 h-3.5 text-[#9A7B3E]" />
+                                                <span>My Profile &amp; Addresses</span>
                                             </Link>
-                                        )}
-
-                                        <button
-                                            type="button"
-                                            onClick={handleLogout}
-                                            className="w-full flex items-center gap-2.5 px-4 py-2 text-xs text-[#991B1B] hover:bg-[#FEE2E2]/60 transition-colors cursor-pointer border-t border-outline-variant/60 mt-1"
-                                        >
-                                            <LogOut className="w-3.5 h-3.5" />
-                                            <span>Sign Out</span>
-                                        </button>
-                                    </div>
-                                )}
+                                            <Link
+                                                to="/orders"
+                                                onClick={closeAllMenus}
+                                                className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#171513] hover:bg-[#E8E2D7]/40 transition-colors"
+                                            >
+                                                <Package className="w-3.5 h-3.5 text-[#9A7B3E]" />
+                                                <span>My Orders</span>
+                                            </Link>
+                                            {user.role === "admin" && (
+                                                <Link
+                                                    to="/admin"
+                                                    onClick={closeAllMenus}
+                                                    className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#9A7B3E] hover:bg-[#E8E2D7]/40 transition-colors"
+                                                >
+                                                    <LayoutDashboard className="w-3.5 h-3.5" />
+                                                    <span>Admin Dashboard</span>
+                                                </Link>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={handleLogout}
+                                                className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs text-[#991B1B] hover:bg-[#FEE2E2]/60 transition-colors cursor-pointer border-t border-[#E8E2D7] mt-1"
+                                            >
+                                                <LogOut className="w-3.5 h-3.5" />
+                                                <span>Sign Out</span>
+                                            </button>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </div>
                         ) : (
                             <Link
                                 to="/login"
-                                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-on-surface hover:text-primary-text transition-colors"
+                                onClick={closeAllMenus}
+                                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-[11px] font-semibold uppercase tracking-[0.14em] text-[#171513] hover:bg-[#E8E2D7]/45 hover:text-[#9A7B3E] transition-colors"
                             >
                                 <User className="w-4 h-4" />
                                 <span>Sign In</span>
                             </Link>
                         )}
 
-                        {/* Shopping Bag */}
-                        <Link
-                            to="/cart"
-                            aria-label="Shopping Bag"
-                            className="relative inline-flex items-center gap-1.5 p-2 text-on-surface hover:text-primary-text transition-colors"
+                        <button
+                            type="button"
+                            onClick={() => {
+                                closeAllMenus();
+                                onOpenCart?.();
+                            }}
+                            aria-label="Open shopping bag"
+                            className="relative inline-flex items-center gap-1.5 p-2 rounded-full text-[#171513] hover:text-[#9A7B3E] hover:bg-[#E8E2D7]/45 transition-colors cursor-pointer"
                         >
                             <ShoppingBag className="w-[18px] h-[18px]" />
                             {itemCount > 0 && (
-                                <span className="absolute top-1 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-charcoal text-gold-on-dark text-[10px] font-semibold flex items-center justify-center leading-none">
+                                <motion.span
+                                    key={itemCount}
+                                    initial={{ scale: 0.7 }}
+                                    animate={{ scale: 1 }}
+                                    className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[#171513] text-[#C9A968] text-[10px] font-semibold flex items-center justify-center leading-none tabular-nums"
+                                >
                                     {itemCount}
-                                </span>
+                                </motion.span>
                             )}
-                        </Link>
+                        </button>
                     </div>
                 </div>
 
-                {/* Expandable Classic Search Bar */}
-                {searchOpen && (
-                    <div className="border-t border-outline-variant/60 bg-surface-container-lowest px-4 sm:px-6 lg:px-8 py-3.5">
-                        <form
-                            onSubmit={handleSearchSubmit}
-                            className="max-w-2xl mx-auto flex items-center gap-3"
+                {/* Desktop Mega-Menus */}
+                <AnimatePresence>
+                    {activeMenu === "fragrances" && (
+                        <motion.div
+                            key="mega-fragrances"
+                            initial={{ opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.18, ease: "easeOut" }}
+                            className="hidden lg:block absolute left-0 right-0 top-full bg-[#FAF8F5] border-b border-[#E8E2D7] shadow-[0_24px_60px_-24px_rgba(23,21,19,0.28)] z-50"
                         >
-                            <Search className="w-4 h-4 text-outline shrink-0" />
-                            <input
-                                ref={searchInputRef}
-                                type="text"
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search by fragrance, note (e.g. Oud, Saffron), or collection..."
-                                className="w-full bg-transparent text-sm text-on-surface placeholder:text-outline focus:outline-none"
-                            />
-                            <button
-                                type="submit"
-                                className="px-4 py-1.5 rounded-sm bg-charcoal text-on-charcoal font-label text-[11px] font-semibold uppercase tracking-[0.14em] hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
-                            >
-                                Search
-                            </button>
-                        </form>
-                    </div>
-                )}
-            </div>
+                            <div className="max-w-7xl mx-auto px-8 py-8 grid grid-cols-12 gap-7">
+                                {/* Column 1: By Audience */}
+                                <div className="col-span-3 flex flex-col gap-3">
+                                    <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A7B3E] pb-2 border-b border-[#E8E2D7]">
+                                        By Audience
+                                    </h3>
+                                    <div className="flex flex-col gap-1.5">
+                                        {FRAGRANCES_AUDIENCE.map((item) => (
+                                            <Link
+                                                key={item.title}
+                                                to={item.to}
+                                                onClick={closeAllMenus}
+                                                className="group p-2 -mx-2 rounded-md hover:bg-[#E8E2D7]/40 transition-colors"
+                                            >
+                                                <p className="font-headline text-lg font-semibold text-[#171513] group-hover:text-[#9A7B3E] transition-colors">
+                                                    {item.title}
+                                                </p>
+                                                <p className="text-[11px] text-[#171513]/70">{item.subtitle}</p>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
 
-            {/* Mobile Slide-Over Drawer */}
-            {mobileOpen && (
-                <div className="fixed inset-0 z-50 lg:hidden flex">
-                    <div
-                        className="fixed inset-0 bg-charcoal/50 backdrop-blur-xs"
-                        onClick={() => setMobileOpen(false)}
-                    />
-                    <div className="relative z-10 w-80 max-w-[85vw] bg-surface h-full flex flex-col justify-between p-6 shadow-2xl border-r border-outline-variant">
-                        <div className="flex flex-col gap-6">
-                            <div className="flex items-center justify-between pb-4 border-b border-outline-variant">
-                                <span className="font-display text-2xl font-semibold tracking-[0.24em] text-on-surface uppercase">
-                                    AURELIA
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => setMobileOpen(false)}
-                                    aria-label="Close navigation menu"
-                                    className="p-1.5 text-on-surface-variant hover:text-on-surface cursor-pointer"
-                                >
-                                    <X className="w-5 h-5" />
-                                </button>
-                            </div>
+                                {/* Column 2: Perfume Sprays & Formats */}
+                                <div className="col-span-3 flex flex-col gap-3">
+                                    <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A7B3E] pb-2 border-b border-[#E8E2D7]">
+                                        Perfume Sprays &amp; Formats
+                                    </h3>
+                                    <div className="flex flex-col gap-1.5">
+                                        {FRAGRANCES_FORMATS.map((item) => (
+                                            <Link
+                                                key={item.title}
+                                                to={item.to}
+                                                onClick={closeAllMenus}
+                                                className="group p-2 -mx-2 rounded-md hover:bg-[#E8E2D7]/40 transition-colors"
+                                            >
+                                                <div className="flex items-center gap-2">
+                                                    <p className="font-headline text-lg font-semibold text-[#171513] group-hover:text-[#9A7B3E] transition-colors">
+                                                        {item.title}
+                                                    </p>
+                                                    {item.tag && (
+                                                        <span className="px-1.5 py-0.5 rounded-sm bg-[#9A7B3E]/15 text-[#9A7B3E] font-label text-[9px] font-semibold uppercase tracking-wider">
+                                                            {item.tag}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-[11px] text-[#171513]/70">{item.subtitle}</p>
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
 
-                            <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
-                                {NAV_LINKS.map((item) => (
-                                    <Link
-                                        key={item.label}
-                                        to={item.to}
-                                        onClick={() => setMobileOpen(false)}
-                                        className="py-3 px-2 font-label text-xs font-semibold uppercase tracking-[0.16em] text-on-surface hover:text-primary-text border-b border-outline-variant/40 transition-colors"
-                                    >
-                                        {item.label}
-                                    </Link>
-                                ))}
-                                <Link
-                                    to="/contact"
-                                    onClick={() => setMobileOpen(false)}
-                                    className="py-3 px-2 font-label text-xs font-semibold uppercase tracking-[0.16em] text-on-surface-variant hover:text-on-surface transition-colors"
-                                >
-                                    Contact Concierge
-                                </Link>
-                            </nav>
-                        </div>
+                                {/* Column 3: Olfactory Notes */}
+                                <div className="col-span-2 flex flex-col gap-3">
+                                    <h3 className="font-label text-[10px] font-semibold uppercase tracking-[0.2em] text-[#9A7B3E] pb-2 border-b border-[#E8E2D7]">
+                                        Olfactory Notes
+                                    </h3>
+                                    <div className="flex flex-col gap-1">
+                                        {OLFACTORY_NOTES.map((note) => (
+                                            <Link
+                                                key={note.title}
+                                                to={note.to}
+                                                onClick={closeAllMenus}
+                                                className="py-1.5 text-xs font-medium text-[#171513]/85 hover:text-[#9A7B3E] transition-colors"
+                                            >
+                                                {note.title}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </div>
 
-                        <div className="pt-4 border-t border-outline-variant flex flex-col gap-2.5">
-                            {user ? (
-                                <>
-                                    <div className="px-2 pb-1">
-                                        <p className="text-xs font-semibold text-on-surface">{user.name}</p>
-                                        <p className="text-[11px] text-on-surface-variant">{user.email}</p>
+                                {/* Column 4: Featured Dark Card */}
+                                <div className="col-span-4 bg-[#161412] text-[#FAF8F5] rounded-xl p-6 flex flex-col justify-between border border-[#C9A968]/30">
+                                    <div>
+                                        <span className="inline-flex items-center gap-1.5 font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A968]">
+                                            <Sparkles className="w-3 h-3" /> DISCOVERY EXPERIENCE
+                                        </span>
+                                        <h4 className="font-headline text-2xl font-semibold text-[#FAF8F5] mt-2">
+                                            The Atelier Discovery Set
+                                        </h4>
+                                        <p className="text-xs text-[#FAF8F5]/75 leading-relaxed mt-2">
+                                            Five 5ml luxury spray vials curated to help you find your signature sillage.
+                                        </p>
                                     </div>
                                     <Link
-                                        to="/orders"
-                                        onClick={() => setMobileOpen(false)}
-                                        className="w-full py-2.5 px-3 rounded-sm border border-outline-variant text-center font-label text-xs font-semibold uppercase tracking-[0.12em] text-on-surface"
+                                        to="/shop/discovery-sets"
+                                        onClick={closeAllMenus}
+                                        className="mt-6 inline-flex items-center gap-1.5 font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C9A968] hover:text-[#FAF8F5] transition-colors"
                                     >
-                                        My Orders
+                                        EXPLORE DISCOVERY SETS →
                                     </Link>
-                                    {user.role === "admin" && (
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+
+                    {activeMenu === "collections" && (
+                        <motion.div
+                            key="mega-collections"
+                            initial={{ opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.18, ease: "easeOut" }}
+                            className="hidden lg:block absolute left-0 right-0 top-full bg-[#FAF8F5] border-b border-[#E8E2D7] shadow-[0_24px_60px_-24px_rgba(23,21,19,0.28)] z-50"
+                        >
+                            <div className="max-w-7xl mx-auto px-8 py-8 grid grid-cols-12 gap-8">
+                                {/* Left 2x2 Grid */}
+                                <div className="col-span-7 grid grid-cols-2 gap-4">
+                                    {COLLECTIONS_GRID.map((col) => (
                                         <Link
-                                            to="/admin"
-                                            onClick={() => setMobileOpen(false)}
-                                            className="w-full py-2.5 px-3 rounded-sm bg-charcoal text-gold-on-dark text-center font-label text-xs font-semibold uppercase tracking-[0.12em]"
+                                            key={col.title}
+                                            to={col.to}
+                                            onClick={closeAllMenus}
+                                            className="group p-4 rounded-lg border border-[#E8E2D7] bg-white/50 hover:border-[#9A7B3E] hover:bg-[#E8E2D7]/30 transition-all flex flex-col gap-1.5"
                                         >
-                                            Admin Dashboard
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-headline text-xl font-semibold text-[#171513] group-hover:text-[#9A7B3E] transition-colors">
+                                                    {col.title}
+                                                </span>
+                                                <span className="px-2 py-0.5 rounded-sm bg-[#9A7B3E]/12 text-[#9A7B3E] font-label text-[9px] font-semibold uppercase tracking-[0.14em]">
+                                                    {col.tag}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-[#171513]/70">{col.subtitle}</p>
                                         </Link>
-                                    )}
+                                    ))}
+                                </div>
+
+                                {/* Right Featured Dark Card */}
+                                <div className="col-span-5 bg-[#161412] text-[#FAF8F5] rounded-xl p-6 flex flex-col justify-between border border-[#C9A968]/30">
+                                    <div>
+                                        <span className="inline-flex items-center gap-1.5 font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-[#C9A968]">
+                                            <Sparkles className="w-3 h-3" /> LIMITED RELEASE
+                                        </span>
+                                        <h4 className="font-headline text-2xl font-semibold text-[#FAF8F5] mt-2">
+                                            Midnight Amber Reserve
+                                        </h4>
+                                        <p className="text-xs text-[#FAF8F5]/75 leading-relaxed mt-2">
+                                            Macerated for 90 days in oak casks with saffron and aged Mysore sandalwood.
+                                        </p>
+                                    </div>
+                                    <Link
+                                        to="/collections/midnight-amber"
+                                        onClick={closeAllMenus}
+                                        className="mt-6 inline-flex items-center gap-1.5 font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C9A968] hover:text-[#FAF8F5] transition-colors"
+                                    >
+                                        DISCOVER THE RESERVE →
+                                    </Link>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+
+                    {activeMenu === "gifts" && (
+                        <motion.div
+                            key="mega-gifts"
+                            initial={{ opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.18, ease: "easeOut" }}
+                            className="hidden lg:block absolute left-0 right-0 top-full bg-[#FAF8F5] border-b border-[#E8E2D7] shadow-[0_24px_60px_-24px_rgba(23,21,19,0.28)] z-50"
+                        >
+                            <div className="max-w-7xl mx-auto px-8 py-8 grid grid-cols-4 gap-5">
+                                {GIFT_SETS_GRID.map((gift) => (
+                                    <Link
+                                        key={gift.title}
+                                        to={gift.to}
+                                        onClick={closeAllMenus}
+                                        className="group p-5 rounded-lg border border-[#E8E2D7] bg-white/50 hover:border-[#9A7B3E] hover:bg-[#E8E2D7]/30 transition-all flex flex-col justify-between gap-3"
+                                    >
+                                        <div className="flex flex-col gap-2">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <span className="font-headline text-xl font-semibold text-[#171513] group-hover:text-[#9A7B3E] transition-colors">
+                                                    {gift.title}
+                                                </span>
+                                                {gift.tag && (
+                                                    <span className="px-2 py-0.5 rounded-sm bg-[#9A7B3E] text-[#FAF8F5] font-label text-[9px] font-semibold uppercase tracking-wider shrink-0">
+                                                        {gift.tag}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-[#171513]/70 leading-relaxed">
+                                                {gift.subtitle}
+                                            </p>
+                                        </div>
+                                        <span className="font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9A7B3E]">
+                                            Explore →
+                                        </span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                {/* Expandable Search Bar */}
+                <AnimatePresence>
+                    {searchOpen && (
+                        <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden border-t border-[#E8E2D7] bg-[#FAF8F5]"
+                        >
+                            <form
+                                onSubmit={handleSearchSubmit}
+                                className="max-w-2xl mx-auto px-4 sm:px-6 py-3.5 flex items-center gap-3"
+                            >
+                                <Search className="w-4 h-4 text-[#171513]/50 shrink-0" />
+                                <input
+                                    ref={searchInputRef}
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    placeholder="Search by fragrance, note (e.g. Oud, Saffron, Mogra), or collection..."
+                                    className="w-full bg-transparent text-sm text-[#171513] placeholder:text-[#171513]/45 focus:outline-none"
+                                />
+                                <button
+                                    type="submit"
+                                    className="px-4 py-1.5 rounded-sm bg-[#171513] text-[#FAF8F5] font-label text-[11px] font-semibold uppercase tracking-[0.14em] hover:bg-[#9A7B3E] transition-colors cursor-pointer"
+                                >
+                                    Search
+                                </button>
+                            </form>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
+
+            {/* Mobile Collapsible Navigation Drawer */}
+            <AnimatePresence>
+                {mobileOpen && (
+                    <div className="fixed inset-0 z-50 lg:hidden flex">
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setMobileOpen(false)}
+                            className="fixed inset-0 bg-[#171513]/55 backdrop-blur-xs"
+                        />
+                        <motion.div
+                            initial={{ x: "-100%" }}
+                            animate={{ x: 0 }}
+                            exit={{ x: "-100%" }}
+                            transition={{ type: "spring", stiffness: 320, damping: 32 }}
+                            className="relative z-10 w-80 max-w-[85vw] bg-[#FAF8F5] text-[#171513] h-full overflow-y-auto flex flex-col justify-between p-6 shadow-2xl border-r border-[#E8E2D7]"
+                        >
+                            <div className="flex flex-col gap-5">
+                                <div className="flex items-center justify-between pb-4 border-b border-[#E8E2D7]">
+                                    <span className="font-display text-2xl font-semibold tracking-[0.24em] text-[#171513] uppercase">
+                                        AURELIA
+                                    </span>
                                     <button
                                         type="button"
-                                        onClick={handleLogout}
-                                        className="w-full py-2.5 px-3 rounded-sm bg-[#FEE2E2] text-[#991B1B] font-label text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer"
+                                        onClick={() => setMobileOpen(false)}
+                                        aria-label="Close navigation menu"
+                                        className="p-1.5 text-[#171513]/70 hover:text-[#171513] cursor-pointer"
                                     >
-                                        Sign Out
+                                        <X className="w-5 h-5" />
                                     </button>
-                                </>
-                            ) : (
-                                <>
+                                </div>
+
+                                <nav className="flex flex-col" aria-label="Mobile Navigation">
+                                    {/* Collapsible Fragrances */}
+                                    <div className="border-b border-[#E8E2D7]">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setMobileSection((prev) => (prev === "fragrances" ? null : "fragrances"))
+                                            }
+                                            className="w-full py-3.5 flex items-center justify-between font-label text-xs font-semibold uppercase tracking-[0.16em] text-[#171513] cursor-pointer"
+                                        >
+                                            <span>Fragrances</span>
+                                            <ChevronDown
+                                                className={`w-4 h-4 transition-transform ${
+                                                    mobileSection === "fragrances" ? "rotate-180 text-[#9A7B3E]" : ""
+                                                }`}
+                                            />
+                                        </button>
+                                        {mobileSection === "fragrances" && (
+                                            <div className="pb-3 pl-2 flex flex-col gap-2">
+                                                {[...FRAGRANCES_AUDIENCE, ...FRAGRANCES_FORMATS].map((item) => (
+                                                    <Link
+                                                        key={item.title}
+                                                        to={item.to}
+                                                        onClick={closeAllMenus}
+                                                        className="py-1 text-xs text-[#171513]/80 hover:text-[#9A7B3E]"
+                                                    >
+                                                        {item.title}
+                                                    </Link>
+                                                ))}
+                                                <Link
+                                                    to="/shop/discovery-sets"
+                                                    onClick={closeAllMenus}
+                                                    className="py-1 text-xs font-semibold text-[#9A7B3E]"
+                                                >
+                                                    The Atelier Discovery Set →
+                                                </Link>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Collapsible Collections */}
+                                    <div className="border-b border-[#E8E2D7]">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setMobileSection((prev) => (prev === "collections" ? null : "collections"))
+                                            }
+                                            className="w-full py-3.5 flex items-center justify-between font-label text-xs font-semibold uppercase tracking-[0.16em] text-[#171513] cursor-pointer"
+                                        >
+                                            <span>Collections</span>
+                                            <ChevronDown
+                                                className={`w-4 h-4 transition-transform ${
+                                                    mobileSection === "collections" ? "rotate-180 text-[#9A7B3E]" : ""
+                                                }`}
+                                            />
+                                        </button>
+                                        {mobileSection === "collections" && (
+                                            <div className="pb-3 pl-2 flex flex-col gap-2">
+                                                {COLLECTIONS_GRID.map((col) => (
+                                                    <Link
+                                                        key={col.title}
+                                                        to={col.to}
+                                                        onClick={closeAllMenus}
+                                                        className="py-1 text-xs text-[#171513]/80 hover:text-[#9A7B3E]"
+                                                    >
+                                                        {col.title}
+                                                    </Link>
+                                                ))}
+                                                <Link
+                                                    to="/collections/midnight-amber"
+                                                    onClick={closeAllMenus}
+                                                    className="py-1 text-xs font-semibold text-[#9A7B3E]"
+                                                >
+                                                    Midnight Amber Reserve →
+                                                </Link>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Collapsible Gift Sets */}
+                                    <div className="border-b border-[#E8E2D7]">
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setMobileSection((prev) => (prev === "gifts" ? null : "gifts"))
+                                            }
+                                            className="w-full py-3.5 flex items-center justify-between font-label text-xs font-semibold uppercase tracking-[0.16em] text-[#171513] cursor-pointer"
+                                        >
+                                            <span>Gift Sets</span>
+                                            <ChevronDown
+                                                className={`w-4 h-4 transition-transform ${
+                                                    mobileSection === "gifts" ? "rotate-180 text-[#9A7B3E]" : ""
+                                                }`}
+                                            />
+                                        </button>
+                                        {mobileSection === "gifts" && (
+                                            <div className="pb-3 pl-2 flex flex-col gap-2">
+                                                {GIFT_SETS_GRID.map((gift) => (
+                                                    <Link
+                                                        key={gift.title}
+                                                        to={gift.to}
+                                                        onClick={closeAllMenus}
+                                                        className="py-1 text-xs text-[#171513]/80 hover:text-[#9A7B3E]"
+                                                    >
+                                                        {gift.title}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Direct Link: Our Atelier */}
                                     <Link
-                                        to="/login"
-                                        onClick={() => setMobileOpen(false)}
-                                        className="w-full py-3 rounded-sm bg-primary text-on-primary text-center font-label text-xs font-semibold uppercase tracking-[0.14em]"
+                                        to="/atelier"
+                                        onClick={closeAllMenus}
+                                        className="py-3.5 font-label text-xs font-semibold uppercase tracking-[0.16em] text-[#171513] hover:text-[#9A7B3E] border-b border-[#E8E2D7]"
                                     >
-                                        Sign In
+                                        Our Atelier
                                     </Link>
-                                    <Link
-                                        to="/signup"
-                                        onClick={() => setMobileOpen(false)}
-                                        className="w-full py-3 rounded-sm border border-charcoal text-on-surface text-center font-label text-xs font-semibold uppercase tracking-[0.14em]"
-                                    >
-                                        Create Account
-                                    </Link>
-                                </>
-                            )}
-                        </div>
+                                </nav>
+                            </div>
+
+                            <div className="pt-5 mt-6 border-t border-[#E8E2D7] flex flex-col gap-2.5">
+                                {user ? (
+                                    <>
+                                        <div className="pb-1">
+                                            <p className="text-xs font-semibold text-[#171513]">{user.name}</p>
+                                            <p className="text-[11px] text-[#171513]/65">{user.email}</p>
+                                        </div>
+                                        <Link
+                                            to="/orders"
+                                            onClick={closeAllMenus}
+                                            className="w-full py-2.5 px-3 rounded-sm border border-[#E8E2D7] text-center font-label text-xs font-semibold uppercase tracking-[0.12em] text-[#171513]"
+                                        >
+                                            My Orders
+                                        </Link>
+                                        {user.role === "admin" && (
+                                            <Link
+                                                to="/admin"
+                                                onClick={closeAllMenus}
+                                                className="w-full py-2.5 px-3 rounded-sm bg-[#161412] text-[#C9A968] text-center font-label text-xs font-semibold uppercase tracking-[0.12em]"
+                                            >
+                                                Admin Dashboard
+                                            </Link>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={handleLogout}
+                                            className="w-full py-2.5 px-3 rounded-sm bg-[#FEE2E2] text-[#991B1B] font-label text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer"
+                                        >
+                                            Sign Out
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Link
+                                            to="/login"
+                                            onClick={closeAllMenus}
+                                            className="w-full py-3 rounded-sm bg-[#9A7B3E] text-[#FAF8F5] text-center font-label text-xs font-semibold uppercase tracking-[0.14em]"
+                                        >
+                                            Sign In
+                                        </Link>
+                                        <Link
+                                            to="/signup"
+                                            onClick={closeAllMenus}
+                                            className="w-full py-3 rounded-sm border border-[#171513] text-[#171513] text-center font-label text-xs font-semibold uppercase tracking-[0.14em]"
+                                        >
+                                            Create Account
+                                        </Link>
+                                    </>
+                                )}
+                            </div>
+                        </motion.div>
                     </div>
-                </div>
-            )}
+                )}
+            </AnimatePresence>
         </header>
     );
 }

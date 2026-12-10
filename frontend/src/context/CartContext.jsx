@@ -9,6 +9,7 @@ export function CartProvider({ children }) {
     const [items, setItems] = useState([]);
     const [subtotal, setSubtotal] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [drawerOpen, setDrawerOpen] = useState(false);
 
     const refreshCart = useCallback(async () => {
         if (!user) {
@@ -36,7 +37,18 @@ export function CartProvider({ children }) {
 
     return (
         <CartContext.Provider
-            value={{ items, subtotal, itemCount, loading, refreshCart, setItems, setSubtotal }}
+            value={{
+                items,
+                subtotal,
+                itemCount,
+                loading,
+                drawerOpen,
+                openDrawer: () => setDrawerOpen(true),
+                closeDrawer: () => setDrawerOpen(false),
+                refreshCart,
+                setItems,
+                setSubtotal
+            }}
         >
             {children}
         </CartContext.Provider>
