@@ -6,6 +6,11 @@ import Layout from "./components/Layout";
 import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import ShopPage from "./pages/ShopPage";
+import ProductDetailPage from "./pages/ProductDetailPage";
+import WishlistPage from "./pages/WishlistPage";
+import AtelierPage from "./pages/AtelierPage";
+import ContactPage from "./pages/ContactPage";
+import NewsletterUnsubscribePage from "./pages/NewsletterUnsubscribePage";
 
 function StorefrontRoute({ children }) {
     return <Layout>{children}</Layout>;
@@ -39,6 +44,46 @@ export default function App() {
                                 element={
                                     <StorefrontRoute>
                                         <ShopPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/product/:slug"
+                                element={
+                                    <StorefrontRoute>
+                                        <ProductDetailPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/wishlist"
+                                element={
+                                    <StorefrontRoute>
+                                        <WishlistPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/atelier"
+                                element={
+                                    <StorefrontRoute>
+                                        <AtelierPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/contact"
+                                element={
+                                    <StorefrontRoute>
+                                        <ContactPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/newsletter/unsubscribe"
+                                element={
+                                    <StorefrontRoute>
+                                        <NewsletterUnsubscribePage />
                                     </StorefrontRoute>
                                 }
                             />

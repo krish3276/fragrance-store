@@ -30,18 +30,18 @@ const EASE_LUXURY = [0.22, 1, 0.36, 1];
 const DUMMY_IMAGES = {
     offer1: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=80",
     offer2: discoverySetImg,
-    cat1: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=80",
-    cat2: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=800&q=80",
+    cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSBGlH-wtgU0HR9IgpAZ7WSvTvE79CC7OsP9ueD1rk8eg&s=10",
+    cat2: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
     cat3: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=800&q=80",
     cat4: "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=800&q=80",
     cat5: "https://images.unsplash.com/photo-1590736704728-f4730bb30770?auto=format&fit=crop&w=800&q=80",
     cat6: "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=800&q=80",
-    discovery: discoverySetImg,
-    boutique: "https://images.unsplash.com/photo-1555529669-e69e7aa0ba9a?auto=format&fit=crop&w=1000&q=80",
-    rev1: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80",
-    rev2: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80",
-    rev3: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=600&q=80",
-    rev4: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=600&q=80"
+    discovery: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
+    boutique: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQnLhWvnXNX9ExN7gF3FOnUELD3uU_DslB3xrkQ02z-Ew&s=10",
+    rev1: "https://plus.unsplash.com/premium_photo-1679106770086-f4355693be1b?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+    rev2: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS2FLjQmKhaGdYyKsKF0qLBxq-fwk1O4LJa8a37c8zu8A&s=10",
+    rev3: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSIaHuZpQWEBbFEcgS-9h2v-486bvX6GoeskRVWsLqtFQ&s=10",
+    rev4: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrCikEEb8KbzhJRr9dRmpt3Ra2bwNoAUO2J7Zp3p8NUg&s=10"
 };
 
 const DUMMY_CATEGORIES = [
@@ -284,12 +284,12 @@ export default function HomePage() {
     const displayCategories =
         liveCategories.length >= 6
             ? liveCategories.slice(0, 6).map((c, idx) => ({
-                  name: c.name,
-                  slug: c.slug,
-                  description: c.description || "Curated small-batch fragrance collection",
-                  image: c.image || DUMMY_CATEGORIES[idx % DUMMY_CATEGORIES.length].image,
-                  to: `/shop?category=${c.slug}`
-              }))
+                name: c.name,
+                slug: c.slug,
+                description: c.description || "Curated small-batch fragrance collection",
+                image: c.image || DUMMY_CATEGORIES[idx % DUMMY_CATEGORIES.length].image,
+                to: `/shop?category=${c.slug}`
+            }))
             : DUMMY_CATEGORIES;
 
     return (
@@ -701,8 +701,8 @@ export default function HomePage() {
                                                 {!primaryVariant || primaryVariant.stock < 1
                                                     ? "Out of Stock"
                                                     : addingId === product._id
-                                                      ? "Adding..."
-                                                      : "Add to Bag"}
+                                                        ? "Adding..."
+                                                        : "Add to Bag"}
                                             </span>
                                         </button>
                                     </div>
@@ -829,7 +829,7 @@ export default function HomePage() {
                                     Discovery Set (5 Luxury Vials)
                                 </h3>
                                 <p className="text-xs text-gold-on-dark tabular-nums mt-0.5">
-                                    5 × 2ml Eau de Parfum Sprays • ₹499
+                                    5 × 20ml Eau de Parfum Sprays • ₹499
                                 </p>
                             </div>
                             <Link
