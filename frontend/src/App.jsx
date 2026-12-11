@@ -11,6 +11,9 @@ import WishlistPage from "./pages/WishlistPage";
 import AtelierPage from "./pages/AtelierPage";
 import ContactPage from "./pages/ContactPage";
 import NewsletterUnsubscribePage from "./pages/NewsletterUnsubscribePage";
+import CartPage from "./pages/CartPage";
+import CheckoutPage from "./pages/CheckoutPage";
+import OrdersPage from "./pages/OrdersPage";
 
 function StorefrontRoute({ children }) {
     return <Layout>{children}</Layout>;
@@ -84,6 +87,30 @@ export default function App() {
                                 element={
                                     <StorefrontRoute>
                                         <NewsletterUnsubscribePage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/cart"
+                                element={
+                                    <StorefrontRoute>
+                                        <CartPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/checkout"
+                                element={
+                                    <StorefrontRoute>
+                                        <CheckoutPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/orders"
+                                element={
+                                    <StorefrontRoute>
+                                        <OrdersPage />
                                     </StorefrontRoute>
                                 }
                             />
