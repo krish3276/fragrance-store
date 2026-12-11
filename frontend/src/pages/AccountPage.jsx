@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
     CheckCircle2,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import API from "../api/api";
 import { useAuth } from "../context/AuthContext";
+import { lookupIndianPincode } from "../utils/pincodeLookup";
 
 const EMPTY_ADDRESS = {
     fullName: "",
@@ -57,6 +58,8 @@ export default function AccountPage() {
     const [savingAddress, setSavingAddress] = useState(false);
     const [addressActionId, setAddressActionId] = useState("");
     const [addressStatus, setAddressStatus] = useState({ type: "", text: "" });
+    const [pincodeInfo, setPincodeInfo] = useState({ loading: false, text: "", isError: false });
+    const pincodeAbortRef = useRef(null);
 
     // Password state
     const [passwordForm, setPasswordForm] = useState({
@@ -152,6 +155,8 @@ export default function AccountPage() {
     };
 
     const openNewAddressForm = () => {
+        if (pincodeAbortRef.current) pincodeAbortRef.current.abort();
+        setPincodeInfo({ loading: false, text: "", isError: false });
         setEditingAddressId(null);
         setAddressForm({
             ...EMPTY_ADDRESS,
@@ -164,6 +169,8 @@ export default function AccountPage() {
     };
 
     const openEditAddressForm = (addr) => {
+        if (pincodeAbortRef.current) pincodeAbortRef.current.abort();
+        setPincodeInfo({ loading: false, text: "", isError: false });
         setEditingAddressId(addr._id);
         setAddressForm({
             fullName: addr.fullName || user?.name || "",
@@ -179,6 +186,55 @@ export default function AccountPage() {
         });
         setAddressStatus({ type: "", text: "" });
         setAddressFormOpen(true);
+    };
+
+    const handleAccountPincodeChange = (rawValue) => {
+        const cleaned = rawValue.replace(/\D/g, "").slice(0, 6);
+        setAddressForm((p) => ({ ...p, postalCode: cleaned }));
+
+        if (pincodeAbortRef.current) {
+            pincodeAbortRef.current.abort();
+        }
+
+        if (cleaned.length !== 6) {
+            setPincodeInfo({ loading: false, text: "", isError: false });
+            return;
+        }
+
+        const controller = new AbortController();
+        pincodeAbortRef.current = controller;
+        setPincodeInfo({ loading: true, text: "Fetching city & state...", isError: false });
+
+        lookupIndianPincode(cleaned, controller.signal)
+            .then((result) => {
+                if (!result) return;
+                if (result.found) {
+                    setAddressForm((p) => ({
+                        ...p,
+                        city: result.city || p.city,
+                        state: result.state || p.state
+                    }));
+                    setPincodeInfo({
+                        loading: false,
+                        text: `Detected: ${result.city}, ${result.state}`,
+                        isError: false
+                    });
+                } else {
+                    setPincodeInfo({
+                        loading: false,
+                        text: "PIN code not found — enter city & state manually.",
+                        isError: true
+                    });
+                }
+            })
+            .catch((err) => {
+                if (err.name === "AbortError") return;
+                setPincodeInfo({
+                    loading: false,
+                    text: "Could not verify PIN — enter city & state manually.",
+                    isError: true
+                });
+            });
     };
 
     const handleAddressSubmit = async (e) => {
@@ -741,15 +797,21 @@ export default function AccountPage() {
                                                         required
                                                         maxLength={6}
                                                         value={addressForm.postalCode}
-                                                        onChange={(e) =>
-                                                            setAddressForm((p) => ({
-                                                                ...p,
-                                                                postalCode: e.target.value.replace(/\D/g, "")
-                                                            }))
-                                                        }
+                                                        onChange={(e) => handleAccountPincodeChange(e.target.value)}
                                                         placeholder="400050"
                                                         className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-outline-variant text-sm text-on-surface focus:outline-none focus:border-primary"
                                                     />
+                                                    {pincodeInfo.text && (
+                                                        <p
+                                                            className={`mt-1 text-[11px] ${
+                                                                pincodeInfo.isError
+                                                                    ? "text-[#991B1B]"
+                                                                    : "text-emerald-700"
+                                                            }`}
+                                                        >
+                                                            {pincodeInfo.text}
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
 

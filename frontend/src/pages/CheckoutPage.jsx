@@ -13,6 +13,7 @@ import {
 import API, { formatPaise } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { lookupIndianPincode } from "../utils/pincodeLookup";
 
 const EMPTY_ADDRESS = {
     fullName: "",
@@ -37,6 +38,7 @@ export default function CheckoutPage() {
     const [selectedAddressId, setSelectedAddressId] = useState("new");
     const [newAddress, setNewAddress] = useState(EMPTY_ADDRESS);
     const [saveNewAddress, setSaveNewAddress] = useState(true);
+    const [pincodeInfo, setPincodeInfo] = useState({ loading: false, text: "", isError: false });
 
     const [settings, setSettings] = useState({
         defaultShippingCharge: 4900,
@@ -94,6 +96,50 @@ export default function CheckoutPage() {
             active = false;
         };
     }, [user, items.length, subtotal]);
+
+    useEffect(() => {
+        const cleanedPin = newAddress.postalCode.replace(/\D/g, "");
+        if (cleanedPin.length !== 6) {
+            setPincodeInfo({ loading: false, text: "", isError: false });
+            return;
+        }
+
+        const controller = new AbortController();
+        setPincodeInfo({ loading: true, text: "Fetching city & state...", isError: false });
+
+        lookupIndianPincode(cleanedPin, controller.signal)
+            .then((result) => {
+                if (!result) return;
+                if (result.found) {
+                    setNewAddress((prev) => ({
+                        ...prev,
+                        city: result.city || prev.city,
+                        state: result.state || prev.state
+                    }));
+                    setPincodeInfo({
+                        loading: false,
+                        text: `Detected: ${result.city}, ${result.state}`,
+                        isError: false
+                    });
+                } else {
+                    setPincodeInfo({
+                        loading: false,
+                        text: "PIN code not found — enter city & state manually.",
+                        isError: true
+                    });
+                }
+            })
+            .catch((err) => {
+                if (err.name === "AbortError") return;
+                setPincodeInfo({
+                    loading: false,
+                    text: "Could not verify PIN — enter city & state manually.",
+                    isError: true
+                });
+            });
+
+        return () => controller.abort();
+    }, [newAddress.postalCode]);
 
     useEffect(() => {
         const preCoupon = searchParams.get("coupon");
@@ -374,7 +420,7 @@ export default function CheckoutPage() {
                             )}
 
                             {(selectedAddressId === "new" || addresses.length === 0) && (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-outline-variant/60">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-4 pt-2 border-t border-outline-variant/60">
                                     <input
                                         type="text"
                                         placeholder="Full Name *"
@@ -417,14 +463,32 @@ export default function CheckoutPage() {
                                         onChange={(e) => setNewAddress({ ...newAddress, state: e.target.value })}
                                         className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
                                     />
-                                    <input
-                                        type="text"
-                                        maxLength={6}
-                                        placeholder="6-Digit PIN Code *"
-                                        value={newAddress.postalCode}
-                                        onChange={(e) => setNewAddress({ ...newAddress, postalCode: e.target.value })}
-                                        className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
+                                    <div className="flex flex-col gap-1">
+                                        <input
+                                            type="text"
+                                            maxLength={6}
+                                            placeholder="6-Digit PIN Code *"
+                                            value={newAddress.postalCode}
+                                            onChange={(e) =>
+                                                setNewAddress({
+                                                    ...newAddress,
+                                                    postalCode: e.target.value.replace(/\D/g, "")
+                                                })
+                                            }
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
+                                        />
+                                        {pincodeInfo.text && (
+                                            <span
+                                                className={`text-[11px] ${
+                                                    pincodeInfo.isError
+                                                        ? "text-[#991B1B]"
+                                                        : "text-emerald-700"
+                                                }`}
+                                            >
+                                                {pincodeInfo.text}
+                                            </span>
+                                        )}
+                                    </div>
                                     <input
                                         type="text"
                                         disabled
