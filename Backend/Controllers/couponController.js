@@ -106,6 +106,86 @@ const validateCoupon = async (req, res, next) => {
 };
 
 /**
+ * GET /api/coupons/available
+ * Returns all currently active coupons eligible for the user's current cart subtotal
+ * and within global & per-user usage limits.
+ */
+const getAvailableCoupons = async (req, res, next) => {
+    try {
+        const cart = await Cart.findOne({ user: req.userId });
+        const { items, subtotal } = await buildCartResponseData(cart);
+
+        if (items.length === 0 || subtotal <= 0) {
+            return sendSuccess(res, {
+                statusCode: 200,
+                message: "Available coupons fetched",
+                data: { coupons: [] }
+            });
+        }
+
+        const now = new Date();
+        const candidates = await Coupon.find({
+            isActive: true,
+            startDate: { $lte: now },
+            expiryDate: { $gt: now },
+            minimumOrderAmount: { $lte: subtotal }
+        }).lean();
+
+        const withinGlobalLimit = candidates.filter(
+            (coupon) => coupon.usageLimit == null || coupon.usedCount < coupon.usageLimit
+        );
+
+        if (withinGlobalLimit.length === 0) {
+            return sendSuccess(res, {
+                statusCode: 200,
+                message: "Available coupons fetched",
+                data: { coupons: [] }
+            });
+        }
+
+        const usages = await CouponUsage.find({
+            user: req.userId,
+            coupon: { $in: withinGlobalLimit.map((c) => c._id) }
+        }).lean();
+
+        const usageByCouponId = new Map(
+            usages.map((u) => [String(u.coupon), u.count || 0])
+        );
+
+        const eligible = withinGlobalLimit
+            .filter((coupon) => {
+                if (coupon.perUserLimit == null) return true;
+                const usedByUser = usageByCouponId.get(String(coupon._id)) || 0;
+                return usedByUser < coupon.perUserLimit;
+            })
+            .map((coupon) => {
+                const discount = calculateCouponDiscount(coupon, subtotal);
+                return {
+                    _id: coupon._id,
+                    code: coupon.code,
+                    discountType: coupon.discountType,
+                    discountValue: coupon.discountValue,
+                    minimumOrderAmount: coupon.minimumOrderAmount,
+                    maxDiscount: coupon.maxDiscount,
+                    expiryDate: coupon.expiryDate,
+                    discount,
+                    finalSubtotal: Math.max(0, subtotal - discount)
+                };
+            })
+            .filter((c) => c.discount > 0)
+            .sort((a, b) => b.discount - a.discount);
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Available coupons fetched",
+            data: { coupons: eligible }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
  * GET /api/admin/coupons
  */
 const adminListCoupons = async (req, res, next) => {
@@ -288,6 +368,7 @@ const deleteCoupon = async (req, res, next) => {
 
 module.exports = {
     validateCoupon,
+    getAvailableCoupons,
     adminListCoupons,
     createCoupon,
     updateCoupon,

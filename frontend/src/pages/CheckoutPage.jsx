@@ -47,6 +47,7 @@ export default function CheckoutPage() {
     const [paymentMethod, setPaymentMethod] = useState("COD");
     const [couponCode, setCouponCode] = useState(searchParams.get("coupon") || "");
     const [appliedCoupon, setAppliedCoupon] = useState(null);
+    const [availableCoupons, setAvailableCoupons] = useState([]);
     const [couponError, setCouponError] = useState("");
     const [validatingCoupon, setValidatingCoupon] = useState(false);
 
@@ -75,6 +76,26 @@ export default function CheckoutPage() {
     }, [user]);
 
     useEffect(() => {
+        if (!user || items.length === 0) {
+            setAvailableCoupons([]);
+            return;
+        }
+        let active = true;
+        API.get("/coupons/available")
+            .then((res) => {
+                if (active) {
+                    setAvailableCoupons(res.data?.data?.coupons || []);
+                }
+            })
+            .catch(() => {
+                if (active) setAvailableCoupons([]);
+            });
+        return () => {
+            active = false;
+        };
+    }, [user, items.length, subtotal]);
+
+    useEffect(() => {
         const preCoupon = searchParams.get("coupon");
         if (preCoupon && user && items.length > 0 && !appliedCoupon) {
             API.post("/coupons/validate", { code: preCoupon })
@@ -90,13 +111,14 @@ export default function CheckoutPage() {
     const shippingCharge = items.length === 0 ? 0 : netMerchandise >= threshold ? 0 : defaultShipping;
     const totalAmount = netMerchandise + shippingCharge;
 
-    const handleApplyCoupon = async (e) => {
-        e.preventDefault();
-        if (!couponCode.trim()) return;
+    const applyCouponByCode = async (rawCode) => {
+        const normalized = String(rawCode || "").trim().toUpperCase();
+        if (!normalized) return;
         setValidatingCoupon(true);
         setCouponError("");
+        setCouponCode(normalized);
         try {
-            const res = await API.post("/coupons/validate", { code: couponCode.trim() });
+            const res = await API.post("/coupons/validate", { code: normalized });
             setAppliedCoupon(res.data?.data || null);
         } catch (err) {
             setAppliedCoupon(null);
@@ -104,6 +126,11 @@ export default function CheckoutPage() {
         } finally {
             setValidatingCoupon(false);
         }
+    };
+
+    const handleApplyCoupon = async (e) => {
+        e.preventDefault();
+        await applyCouponByCode(couponCode);
     };
 
     const resolveShippingAddress = async () => {
@@ -487,6 +514,87 @@ export default function CheckoutPage() {
                                 </div>
                             ))}
                         </div>
+
+                        {/* Eligible Coupons */}
+                        {availableCoupons.length > 0 && (
+                            <div className="space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-on-surface">
+                                        {availableCoupons.length > 1
+                                            ? `Choose an Eligible Offer (${availableCoupons.length})`
+                                            : "Eligible Offer Available"}
+                                    </span>
+                                    <span className="text-[10px] text-primary font-medium">
+                                        Tap to apply
+                                    </span>
+                                </div>
+
+                                <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                                    {availableCoupons.map((coupon, index) => {
+                                        const isSelected = appliedCoupon?.code === coupon.code;
+                                        const offerLabel =
+                                            coupon.discountType === "percentage"
+                                                ? `${coupon.discountValue}% OFF${
+                                                      coupon.maxDiscount
+                                                          ? ` (up to ${formatPaise(coupon.maxDiscount)})`
+                                                          : ""
+                                                  }`
+                                                : `${formatPaise(coupon.discountValue)} OFF`;
+
+                                        return (
+                                            <button
+                                                key={coupon._id || coupon.code}
+                                                type="button"
+                                                disabled={validatingCoupon}
+                                                onClick={() => {
+                                                    if (isSelected) {
+                                                        setAppliedCoupon(null);
+                                                        setCouponCode("");
+                                                        setCouponError("");
+                                                    } else {
+                                                        applyCouponByCode(coupon.code);
+                                                    }
+                                                }}
+                                                className={`w-full text-left p-3 rounded-lg border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                                                    isSelected
+                                                        ? "border-champagne-gold bg-[#E6F4EE]/55"
+                                                        : "border-outline-variant bg-surface hover:border-champagne-gold/70"
+                                                }`}
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2 flex-wrap">
+                                                        <span className="font-mono text-xs font-bold tracking-wider text-on-surface">
+                                                            {coupon.code}
+                                                        </span>
+                                                        {index === 0 && availableCoupons.length > 1 && (
+                                                            <span className="px-1.5 py-0.5 rounded bg-primary/15 text-primary text-[9px] font-semibold uppercase tracking-wider">
+                                                                Best Savings
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p className="text-[11px] text-on-surface-variant mt-0.5">
+                                                        {offerLabel} • Save{" "}
+                                                        <strong className="text-secondary">
+                                                            {formatPaise(coupon.discount)}
+                                                        </strong>
+                                                    </p>
+                                                </div>
+
+                                                <span
+                                                    className={`shrink-0 text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm ${
+                                                        isSelected
+                                                            ? "bg-[#0F3D33] text-white"
+                                                            : "bg-charcoal text-on-charcoal"
+                                                    }`}
+                                                >
+                                                    {isSelected ? "Applied" : "Apply"}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Coupon */}
                         <form onSubmit={handleApplyCoupon} className="flex gap-2">

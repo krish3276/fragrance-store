@@ -14,6 +14,9 @@ import NewsletterUnsubscribePage from "./pages/NewsletterUnsubscribePage";
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrdersPage from "./pages/OrdersPage";
+import AccountPage from "./pages/AccountPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 function StorefrontRoute({ children }) {
     return <Layout>{children}</Layout>;
@@ -114,8 +117,18 @@ export default function App() {
                                     </StorefrontRoute>
                                 }
                             />
+                            <Route
+                                path="/account"
+                                element={
+                                    <StorefrontRoute>
+                                        <AccountPage />
+                                    </StorefrontRoute>
+                                }
+                            />
                             <Route path="/login" element={<AuthPage initialMode="login" />} />
                             <Route path="/signup" element={<AuthPage initialMode="register" />} />
+                            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                            <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
                             <Route
                                 path="*"
                                 element={
