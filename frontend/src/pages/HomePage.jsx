@@ -314,7 +314,7 @@ export default function HomePage() {
                 <div className="absolute inset-0 bg-gradient-to-r from-warm-ivory/95 via-warm-ivory/80 to-warm-ivory/45" />
                 <div className="absolute inset-0 bg-gradient-to-t from-warm-ivory/85 via-transparent to-warm-ivory/35" />
 
-                <motion.div 
+                <motion.div
                     style={{ opacity: heroContentOpacity }}
                     className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 items-end gap-12"
                 >
@@ -335,30 +335,23 @@ export default function HomePage() {
                             initial={{ opacity: 0, y: 24 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.85, delay: 0.12, ease: EASE_LUXURY }}
-                            className="font-display text-5xl sm:text-6xl lg:text-[72px] lg:leading-[1.03] font-semibold text-on-surface tracking-[-0.02em]"
+                            className="font-display text-4xl sm:text-5xl lg:text-[64px] lg:leading-[1.08] font-semibold text-on-surface tracking-[-0.02em]"
                         >
-                            {heroBanner?.title ? (
-                                heroBanner.title
-                            ) : (
-                                <>
-                                    Luminous{" "}
-                                    <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-primary-text via-champagne-gold to-[#8C6B23] animate-gold-shimmer">
-                                        Botanicals
-                                    </span>
-                                    .<br />
-                                    Lasting Presence.
-                                </>
-                            )}
+                            Perfume is invisible{" "}
+                            <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#8C6B23] via-champagne-gold to-[#705318] animate-gold-shimmer px-0.5">
+                                signature
+                            </span>
+                            <br />
+                            you leave behind...
                         </motion.h1>
 
                         <motion.p
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.85, delay: 0.24, ease: EASE_LUXURY }}
-                            className="font-body text-sm sm:text-base text-on-surface-variant max-w-lg leading-relaxed"
+                            className="font-body text-sm sm:text-base text-on-surface/80 max-w-lg leading-relaxed"
                         >
-                            {heroBanner?.subtitle ||
-                                "Sunlit jasmine, Kashmiri saffron, and aged Indian woods blended in small batches for enduring 8+ hour sillage."}
+                            Sunlit jasmine, Kashmiri saffron, and aged Indian woods blended in small batches for enduring 8+ hour sillage.
                         </motion.p>
 
                         <motion.div
