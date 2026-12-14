@@ -265,11 +265,10 @@ export default function ShopPage() {
                                 key={g}
                                 type="button"
                                 onClick={() => updateFilter({ gender: active ? "" : g })}
-                                className={`px-3 py-1.5 rounded-sm font-label text-[11px] font-medium uppercase tracking-wider border transition-colors cursor-pointer ${
-                                    active
-                                        ? "bg-charcoal text-gold-on-dark border-charcoal"
-                                        : "bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-champagne-gold"
-                                }`}
+                                className={`px-3 py-1.5 rounded-sm font-label text-[11px] font-medium uppercase tracking-wider border transition-colors cursor-pointer ${active
+                                    ? "bg-charcoal text-gold-on-dark border-charcoal"
+                                    : "bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-champagne-gold"
+                                    }`}
                             >
                                 {g}
                             </button>
@@ -292,11 +291,10 @@ export default function ShopPage() {
                                     key={cat._id}
                                     type="button"
                                     onClick={() => updateFilter({ category: active ? "" : cat.slug })}
-                                    className={`text-left text-xs py-1 flex items-center justify-between transition-colors cursor-pointer ${
-                                        active
-                                            ? "font-semibold text-primary-text"
-                                            : "text-on-surface-variant hover:text-on-surface"
-                                    }`}
+                                    className={`text-left text-xs py-1 flex items-center justify-between transition-colors cursor-pointer ${active
+                                        ? "font-semibold text-primary-text"
+                                        : "text-on-surface-variant hover:text-on-surface"
+                                        }`}
                                 >
                                     <span>{cat.name}</span>
                                     {active && <span className="w-1.5 h-1.5 rounded-full bg-champagne-gold" />}
@@ -321,11 +319,10 @@ export default function ShopPage() {
                                     key={col._id}
                                     type="button"
                                     onClick={() => updateFilter({ collection: active ? "" : col.slug })}
-                                    className={`text-left text-xs py-1 flex items-center justify-between transition-colors cursor-pointer ${
-                                        active
-                                            ? "font-semibold text-primary-text"
-                                            : "text-on-surface-variant hover:text-on-surface"
-                                    }`}
+                                    className={`text-left text-xs py-1 flex items-center justify-between transition-colors cursor-pointer ${active
+                                        ? "font-semibold text-primary-text"
+                                        : "text-on-surface-variant hover:text-on-surface"
+                                        }`}
                                 >
                                     <span>{col.name}</span>
                                     {active && <span className="w-1.5 h-1.5 rounded-full bg-champagne-gold" />}
@@ -349,11 +346,10 @@ export default function ShopPage() {
                                 key={family}
                                 type="button"
                                 onClick={() => updateFilter({ fragranceFamily: active ? "" : family })}
-                                className={`px-3 py-1.5 rounded-sm text-[11px] font-medium border transition-colors cursor-pointer ${
-                                    active
-                                        ? "bg-primary text-on-primary border-primary"
-                                        : "bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-champagne-gold"
-                                }`}
+                                className={`px-3 py-1.5 rounded-sm text-[11px] font-medium border transition-colors cursor-pointer ${active
+                                    ? "bg-primary text-on-primary border-primary"
+                                    : "bg-surface-container-lowest text-on-surface-variant border-outline-variant hover:border-champagne-gold"
+                                    }`}
                             >
                                 {family}
                             </button>
@@ -381,11 +377,10 @@ export default function ShopPage() {
                                             : { minPrice: range.min, maxPrice: range.max }
                                     )
                                 }
-                                className={`text-left text-xs py-1 flex items-center justify-between transition-colors cursor-pointer ${
-                                    active
-                                        ? "font-semibold text-primary-text"
-                                        : "text-on-surface-variant hover:text-on-surface"
-                                }`}
+                                className={`text-left text-xs py-1 flex items-center justify-between transition-colors cursor-pointer ${active
+                                    ? "font-semibold text-primary-text"
+                                    : "text-on-surface-variant hover:text-on-surface"
+                                    }`}
                             >
                                 <span>{range.label}</span>
                                 {active && <span className="w-1.5 h-1.5 rounded-full bg-champagne-gold" />}
@@ -553,8 +548,13 @@ export default function ShopPage() {
                                     {products.map((product, idx) => {
                                         const variants = product.variants || [];
                                         const selectedVariantId = selectedVariantByProduct[product._id];
+                                        const lowestVariant = variants.reduce(
+                                            (min, v) => (!min || v.price < min.price ? v : min),
+                                            null
+                                        );
                                         const activeVariant =
                                             variants.find((v) => String(v._id) === String(selectedVariantId)) ||
+                                            lowestVariant ||
                                             variants[0];
                                         const primaryImg = product.images?.[0] || heroBannerImg;
                                         const hoverImg = product.images?.[1];
@@ -598,9 +598,8 @@ export default function ShopPage() {
                                                         className="absolute top-3 right-3 w-9 h-9 rounded-full bg-charcoal/70 backdrop-blur-md text-on-charcoal hover:text-gold-on-dark flex items-center justify-center transition-colors cursor-pointer"
                                                     >
                                                         <Heart
-                                                            className={`w-4 h-4 ${
-                                                                isWishlisted ? "fill-champagne-gold text-champagne-gold" : ""
-                                                            }`}
+                                                            className={`w-4 h-4 ${isWishlisted ? "fill-champagne-gold text-champagne-gold" : ""
+                                                                }`}
                                                         />
                                                     </button>
                                                 </div>
@@ -637,11 +636,10 @@ export default function ShopPage() {
                                                                                     [product._id]: v._id
                                                                                 }))
                                                                             }
-                                                                            className={`px-2.5 py-1 rounded-sm font-label text-[10px] font-semibold uppercase tracking-wider border transition-colors cursor-pointer ${
-                                                                                isSelected
-                                                                                    ? "bg-charcoal text-gold-on-dark border-charcoal"
-                                                                                    : "bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-champagne-gold"
-                                                                            }`}
+                                                                            className={`px-2.5 py-1 rounded-sm font-label text-[10px] font-semibold uppercase tracking-wider border transition-colors cursor-pointer ${isSelected
+                                                                                ? "bg-charcoal text-gold-on-dark border-charcoal"
+                                                                                : "bg-surface-container-low text-on-surface-variant border-outline-variant hover:border-champagne-gold"
+                                                                                }`}
                                                                         >
                                                                             {v.size}
                                                                         </button>
@@ -682,8 +680,8 @@ export default function ShopPage() {
                                                                 {!activeVariant || activeVariant.stock < 1
                                                                     ? "Out of Stock"
                                                                     : addingId === product._id
-                                                                      ? "Adding..."
-                                                                      : "Add to Bag"}
+                                                                        ? "Adding..."
+                                                                        : "Add to Bag"}
                                                             </span>
                                                         </button>
                                                     </div>
@@ -720,11 +718,10 @@ export default function ShopPage() {
                                                     <button
                                                         type="button"
                                                         onClick={() => handlePageChange(num)}
-                                                        className={`w-10 h-10 rounded-sm font-label text-xs font-semibold tabular-nums border transition-colors cursor-pointer ${
-                                                            num === page
-                                                                ? "bg-charcoal text-gold-on-dark border-charcoal"
-                                                                : "bg-surface-container-lowest text-on-surface border-outline-variant hover:border-champagne-gold"
-                                                        }`}
+                                                        className={`w-10 h-10 rounded-sm font-label text-xs font-semibold tabular-nums border transition-colors cursor-pointer ${num === page
+                                                            ? "bg-charcoal text-gold-on-dark border-charcoal"
+                                                            : "bg-surface-container-lowest text-on-surface border-outline-variant hover:border-champagne-gold"
+                                                            }`}
                                                     >
                                                         {num}
                                                     </button>

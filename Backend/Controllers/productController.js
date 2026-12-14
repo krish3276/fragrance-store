@@ -127,15 +127,53 @@ const listProducts = async (req, res, next) => {
             filter.variants = { $elemMatch: { price: priceQuery } };
         }
 
-        const [products, total] = await Promise.all([
-            Product.find(filter)
-                .populate("category", "name slug")
-                .populate("collections", "name slug")
-                .sort(sort)
-                .skip(skip)
-                .limit(limit),
-            Product.countDocuments(filter)
-        ]);
+        const isPriceSort = req.query.sort === "price_asc" || req.query.sort === "price_desc";
+        let products;
+        let total;
+
+        if (isPriceSort) {
+            const aggFilter = { ...filter };
+            if (typeof aggFilter.category === "string") {
+                aggFilter.category = new mongoose.Types.ObjectId(aggFilter.category);
+            }
+            if (typeof aggFilter.collections === "string") {
+                aggFilter.collections = new mongoose.Types.ObjectId(aggFilter.collections);
+            }
+
+            const sortDirection = req.query.sort === "price_asc" ? 1 : -1;
+            const [aggregated, count] = await Promise.all([
+                Product.aggregate([
+                    { $match: aggFilter },
+                    {
+                        $addFields: {
+                            minVariantPrice: { $min: "$variants.price" }
+                        }
+                    },
+                    { $sort: { minVariantPrice: sortDirection, createdAt: -1 } },
+                    { $skip: skip },
+                    { $limit: limit }
+                ]),
+                Product.countDocuments(filter)
+            ]);
+
+            products = await Product.populate(aggregated, [
+                { path: "category", select: "name slug" },
+                { path: "collections", select: "name slug" }
+            ]);
+            total = count;
+        } else {
+            const [docs, count] = await Promise.all([
+                Product.find(filter)
+                    .populate("category", "name slug")
+                    .populate("collections", "name slug")
+                    .sort(sort)
+                    .skip(skip)
+                    .limit(limit),
+                Product.countDocuments(filter)
+            ]);
+            products = docs;
+            total = count;
+        }
 
         return sendSuccess(res, {
             statusCode: 200,
