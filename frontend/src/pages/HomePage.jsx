@@ -45,13 +45,10 @@ const DUMMY_IMAGES = {
     rev4: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrCikEEb8KbzhJRr9dRmpt3Ra2bwNoAUO2J7Zp3p8NUg&s=10"
 };
 
-const DUMMY_CATEGORIES = [
-    { name: "Men's Reserve", slug: "men", description: "Rich woody, leather & smoky oud compositions", image: DUMMY_IMAGES.cat1, to: "/shop?gender=Men" },
-    { name: "Women's Atelier", slug: "women", description: "Velvet Damask rose, mogra jasmine & warm amber", image: DUMMY_IMAGES.cat6, to: "/shop?gender=Women" },
-    { name: "Unisex Editions", slug: "unisex", description: "Modern botanical extraits crafted for everyone", image: DUMMY_IMAGES.cat3, to: "/shop?gender=Unisex" },
-    { name: "Luxury Oud", slug: "luxury-oud", description: "Rare aged agarwood & Kashmiri saffron decanters", image: DUMMY_IMAGES.cat4, to: "/shop?fragranceFamily=Woody" },
-    { name: "Perfume Oils", slug: "perfume-oils", description: "Alcohol-free concentrated skin-scent roll-ons", image: DUMMY_IMAGES.cat5, to: "/shop" },
-    { name: "Gift Sets", slug: "gift-sets", description: "Gold-embossed keepsake boxes for celebrations", image: DUMMY_IMAGES.cat2, to: "/shop" }
+const CATEGORY_FALLBACK_IMAGES = [
+    DUMMY_IMAGES.cat2,
+    DUMMY_IMAGES.cat2,
+    DUMMY_IMAGES.cat2
 ];
 
 const DUMMY_BESTSELLERS = [
@@ -170,6 +167,7 @@ export default function HomePage() {
 
     const [liveProducts, setLiveProducts] = useState([]);
     const [liveCategories, setLiveCategories] = useState([]);
+    const [categoriesLoading, setCategoriesLoading] = useState(true);
     const [heroBanner, setHeroBanner] = useState(null);
     const [addingId, setAddingId] = useState(null);
     const [newsletterEmail, setNewsletterEmail] = useState("");
@@ -193,6 +191,7 @@ export default function HomePage() {
             if (catRes.status === "fulfilled") {
                 setLiveCategories(catRes.value.data?.data?.categories || []);
             }
+            setCategoriesLoading(false);
             if (contentRes.status === "fulfilled") {
                 const banners = contentRes.value.data?.data?.content?.heroBanners || [];
                 const active = banners.find((b) => b.isActive !== false && b.title);
@@ -282,16 +281,13 @@ export default function HomePage() {
             ? liveProducts.slice(0, 4)
             : [...liveProducts, ...DUMMY_BESTSELLERS.slice(0, 4 - liveProducts.length)];
 
-    const displayCategories =
-        liveCategories.length >= 6
-            ? liveCategories.slice(0, 6).map((c, idx) => ({
-                name: c.name,
-                slug: c.slug,
-                description: c.description || "Curated small-batch fragrance collection",
-                image: c.image || DUMMY_CATEGORIES[idx % DUMMY_CATEGORIES.length].image,
-                to: `/shop?category=${c.slug}`
-            }))
-            : DUMMY_CATEGORIES;
+    const displayCategories = liveCategories.map((c, idx) => ({
+        name: c.name,
+        slug: c.slug,
+        description: c.description || "Curated small-batch fragrance category",
+        image: c.image || CATEGORY_FALLBACK_IMAGES[idx % CATEGORY_FALLBACK_IMAGES.length],
+        to: `/shop?category=${c.slug}`
+    }));
 
     return (
         <div className="overflow-x-hidden">
@@ -529,41 +525,70 @@ export default function HomePage() {
                     </Link>
                 </motion.div>
 
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-6">
-                    {displayCategories.map((cat, idx) => (
-                        <motion.div
-                            key={cat.name}
-                            initial={{ opacity: 0, y: 22 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.15 }}
-                            transition={{ duration: 0.55, delay: idx * 0.06, ease: EASE_LUXURY }}
-                        >
-                            <Link
-                                to={cat.to}
-                                className="group h-full bg-surface-container-lowest border border-outline-variant hover:border-champagne-gold rounded-sm overflow-hidden flex flex-col transition-colors"
+                {categoriesLoading ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        {[0, 1, 2].map((n) => (
+                            <div
+                                key={n}
+                                className="bg-surface-container-lowest border border-outline-variant/60 rounded-sm overflow-hidden animate-pulse"
                             >
-                                <div className="aspect-[4/3] overflow-hidden bg-charcoal">
-                                    <img
-                                        src={cat.image}
-                                        alt={cat.name}
-                                        onError={(e) => {
-                                            e.currentTarget.src = heroBannerImg;
-                                        }}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                    />
+                                <div className="aspect-[4/3] bg-surface-container-high" />
+                                <div className="p-5 space-y-2">
+                                    <div className="h-6 w-2/3 bg-surface-container-high rounded" />
+                                    <div className="h-3 w-full bg-surface-container-high rounded" />
                                 </div>
-                                <div className="p-5 flex flex-col gap-1">
-                                    <h3 className="font-headline text-xl sm:text-2xl font-semibold text-on-surface group-hover:text-primary-text transition-colors">
-                                        {cat.name}
-                                    </h3>
-                                    <p className="text-xs text-on-surface-variant line-clamp-2">
-                                        {cat.description}
-                                    </p>
-                                </div>
-                            </Link>
-                        </motion.div>
-                    ))}
-                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : displayCategories.length === 0 ? (
+                    <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-8 text-center">
+                        <p className="text-sm text-on-surface-variant">
+                            Explore all fragrances in our curated shop.
+                        </p>
+                        <Link
+                            to="/shop"
+                            className="inline-block mt-3 px-6 py-2.5 rounded-sm bg-charcoal text-on-charcoal text-xs font-semibold uppercase tracking-[0.14em]"
+                        >
+                            Browse Shop
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        {displayCategories.map((cat, idx) => (
+                            <motion.div
+                                key={cat.slug || cat.name}
+                                initial={{ opacity: 0, y: 22 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true, amount: 0.15 }}
+                                transition={{ duration: 0.55, delay: idx * 0.06, ease: EASE_LUXURY }}
+                            >
+                                <Link
+                                    to={cat.to}
+                                    className="group h-full bg-surface-container-lowest border border-outline-variant hover:border-champagne-gold rounded-sm overflow-hidden flex flex-col transition-colors"
+                                >
+                                    <div className="aspect-[4/3] overflow-hidden bg-charcoal">
+                                        <img
+                                            src={cat.image}
+                                            alt={cat.name}
+                                            onError={(e) => {
+                                                e.currentTarget.src = heroBannerImg;
+                                            }}
+                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                        />
+                                    </div>
+                                    <div className="p-5 flex flex-col gap-1">
+                                        <h3 className="font-headline text-xl sm:text-2xl font-semibold text-on-surface group-hover:text-primary-text transition-colors">
+                                            {cat.name}
+                                        </h3>
+                                        <p className="text-xs text-on-surface-variant line-clamp-2">
+                                            {cat.description}
+                                        </p>
+                                    </div>
+                                </Link>
+                            </motion.div>
+                        ))}
+                    </div>
+                )}
             </section>
 
             {/* 5. BEST SELLERS (4-COLUMN WITH HOVER IMAGE SWAP — STITCH SECTION 4) */}

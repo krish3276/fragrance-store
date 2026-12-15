@@ -18,6 +18,25 @@ const CONTACT_STATUS_MAP = {
     Resolved: "Resolved"
 };
 
+const DEFAULT_HOMEPAGE_CONTENT = {
+    key: "homepage",
+    announcementBar: { enabled: false, text: "", link: "" },
+    heroBanners: [],
+    featuredSections: {},
+    isActive: true
+};
+
+const DEFAULT_STORE_SETTINGS = {
+    key: "global",
+    defaultShippingCharge: 4900,
+    freeShippingThreshold: 99900,
+    codEnabled: true,
+    storeName: "Fragrance Store",
+    supportEmail: "",
+    supportPhone: "",
+    storeAddress: ""
+};
+
 /**
  * GET /api/content
  */
@@ -28,13 +47,26 @@ const getPublicContent = async (req, res, next) => {
             statusCode: 200,
             message: "Site content fetched successfully",
             data: {
-                content: content || {
-                    key: "homepage",
-                    announcementBar: { enabled: false, text: "", link: "" },
-                    heroBanners: [],
-                    featuredSections: {},
-                    isActive: true
-                }
+                content: content || DEFAULT_HOMEPAGE_CONTENT
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/admin/content
+ * Returns complete homepage content (including inactive) for admin editing.
+ */
+const adminGetContent = async (req, res, next) => {
+    try {
+        const content = await SiteContent.findOne({ key: "homepage" });
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Site content fetched successfully",
+            data: {
+                content: content || DEFAULT_HOMEPAGE_CONTENT
             }
         });
     } catch (error) {
@@ -79,16 +111,26 @@ const getPublicSettings = async (req, res, next) => {
             statusCode: 200,
             message: "Store settings fetched successfully",
             data: {
-                settings: settings || {
-                    key: "global",
-                    defaultShippingCharge: 4900,
-                    freeShippingThreshold: 99900,
-                    codEnabled: true,
-                    storeName: "Fragrance Store",
-                    supportEmail: "",
-                    supportPhone: "",
-                    storeAddress: ""
-                }
+                settings: settings || DEFAULT_STORE_SETTINGS
+            }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
+/**
+ * GET /api/admin/settings
+ * Returns editable store settings for admin configuration.
+ */
+const adminGetSettings = async (req, res, next) => {
+    try {
+        const settings = await StoreSettings.findOne({ key: "global" });
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Store settings fetched successfully",
+            data: {
+                settings: settings || DEFAULT_STORE_SETTINGS
             }
         });
     } catch (error) {
@@ -363,8 +405,10 @@ const adminListSubscribers = async (req, res, next) => {
 
 module.exports = {
     getPublicContent,
+    adminGetContent,
     adminUpdateContent,
     getPublicSettings,
+    adminGetSettings,
     adminUpdateSettings,
     submitContact,
     adminListContacts,

@@ -5,24 +5,24 @@ const { Category, Collection, Product } = require("../Models");
 
 const CATEGORIES = [
     {
-        name: "Men",
-        slug: "men",
-        description: "Bold woody, leather, and smoky oud fragrances for men",
+        name: "Eau de Parfum",
+        slug: "eau-de-parfum",
+        description: "Signature 50ml & 100ml Eau de Parfum sprays",
         image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=85",
         isActive: true
     },
     {
-        name: "Women",
-        slug: "women",
-        description: "Luminous floral, jasmine, and warm amber fragrances for women",
-        image: "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=800&q=85",
+        name: "Extrait de Parfum",
+        slug: "extrait-de-parfum",
+        description: "Rich high-concentration Extrait de Parfum sprays",
+        image: "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=800&q=85",
         isActive: true
     },
     {
-        name: "Unisex",
-        slug: "unisex",
-        description: "Modern botanical extraits crafted for all",
-        image: "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=800&q=85",
+        name: "Discovery & Gift Sets",
+        slug: "gift-sets",
+        description: "Curated discovery vials and luxury gifting coffrets",
+        image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=800&q=85",
         isActive: true
     }
 ];
@@ -38,7 +38,7 @@ const COLLECTIONS = [
     {
         name: "Signature Line",
         slug: "signature",
-        description: "Timeless everyday Eau de Parfums",
+        description: "Timeless everyday Aurelia signatures",
         image: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=85",
         isActive: true
     },
@@ -47,6 +47,20 @@ const COLLECTIONS = [
         slug: "reserve",
         description: "Numbered seasonal macerations aged in small runs",
         image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=800&q=85",
+        isActive: true
+    },
+    {
+        name: "Botanical Collection",
+        slug: "botanical",
+        description: "Botanical and floral-inspired Indian compositions",
+        image: "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=800&q=85",
+        isActive: true
+    },
+    {
+        name: "Luxury Oud Reserve",
+        slug: "luxury-oud",
+        description: "Rare wild Assam agarwood and saffron blends",
+        image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=85",
         isActive: true
     }
 ];
@@ -59,7 +73,7 @@ const seedCatalog = async () => {
         for (const cat of CATEGORIES) {
             const doc = await Category.findOneAndUpdate(
                 { slug: cat.slug },
-                { $set: cat },
+                { $setOnInsert: cat },
                 { upsert: true, returnDocument: "after", runValidators: true }
             );
             categoryBySlug[cat.slug] = doc._id;
@@ -69,7 +83,7 @@ const seedCatalog = async () => {
         for (const col of COLLECTIONS) {
             const doc = await Collection.findOneAndUpdate(
                 { slug: col.slug },
-                { $set: col },
+                { $setOnInsert: col },
                 { upsert: true, returnDocument: "after", runValidators: true }
             );
             collectionBySlug[col.slug] = doc._id;
@@ -81,8 +95,12 @@ const seedCatalog = async () => {
                 slug: "royal-oud",
                 description:
                     "A regal woody extrait blending Kashmiri saffron, Damask rose, and aged Assam oud over warm golden amber.",
-                category: categoryBySlug.unisex,
-                collections: [collectionBySlug["royal-collection"], collectionBySlug.reserve],
+                category: categoryBySlug["extrait-de-parfum"],
+                collections: [
+                    collectionBySlug["royal-collection"],
+                    collectionBySlug.reserve,
+                    collectionBySlug["luxury-oud"]
+                ],
                 gender: "Unisex",
                 fragranceFamily: "Woody",
                 topNotes: ["Kashmiri Saffron", "Bergamot", "Pink Pepper"],
@@ -104,7 +122,7 @@ const seedCatalog = async () => {
                 slug: "midnight-amber",
                 description:
                     "Warm spiced cardamom and labdanum resin melting into smoked vanilla bean and Mysore sandalwood.",
-                category: categoryBySlug.unisex,
+                category: categoryBySlug["eau-de-parfum"],
                 collections: [collectionBySlug.reserve],
                 gender: "Unisex",
                 fragranceFamily: "Oriental",
@@ -127,8 +145,12 @@ const seedCatalog = async () => {
                 slug: "gulab-e-khas",
                 description:
                     "Dewy Kannauj rose petals layered with night-blooming mogra jasmine and soft white musk.",
-                category: categoryBySlug.women,
-                collections: [collectionBySlug.signature, collectionBySlug["royal-collection"]],
+                category: categoryBySlug["eau-de-parfum"],
+                collections: [
+                    collectionBySlug.signature,
+                    collectionBySlug["royal-collection"],
+                    collectionBySlug.botanical
+                ],
                 gender: "Women",
                 fragranceFamily: "Floral",
                 topNotes: ["Mandarin Zest", "White Peach"],
@@ -150,7 +172,7 @@ const seedCatalog = async () => {
                 slug: "cedar-bergamot",
                 description:
                     "Crisp Calabrian bergamot and crushed coriander over smoky Himalayan cedar and vetiver.",
-                category: categoryBySlug.men,
+                category: categoryBySlug["eau-de-parfum"],
                 collections: [collectionBySlug.signature],
                 gender: "Men",
                 fragranceFamily: "Fresh",
@@ -173,7 +195,7 @@ const seedCatalog = async () => {
                 slug: "saffron-velvet",
                 description:
                     "Opulent saffron threads and roasted tonka bean wrapped in suede leather and ambergris accord.",
-                category: categoryBySlug.unisex,
+                category: categoryBySlug["eau-de-parfum"],
                 collections: [collectionBySlug["royal-collection"]],
                 gender: "Unisex",
                 fragranceFamily: "Oriental",
@@ -196,8 +218,8 @@ const seedCatalog = async () => {
                 slug: "mogra-twilight",
                 description:
                     "Intoxicating Indian jasmine sambac balanced with creamy tuberose and golden sandalwood.",
-                category: categoryBySlug.women,
-                collections: [collectionBySlug.signature],
+                category: categoryBySlug["eau-de-parfum"],
+                collections: [collectionBySlug.signature, collectionBySlug.botanical],
                 gender: "Women",
                 fragranceFamily: "Floral",
                 topNotes: ["Neroli", "Pear Blossom"],
@@ -219,7 +241,7 @@ const seedCatalog = async () => {
                 slug: "smoked-vetiver",
                 description:
                     "Earthy North Indian khus roots charred over dry cedar, black pepper, and dark patchouli.",
-                category: categoryBySlug.men,
+                category: categoryBySlug["eau-de-parfum"],
                 collections: [collectionBySlug.reserve],
                 gender: "Men",
                 fragranceFamily: "Woody",
@@ -242,7 +264,7 @@ const seedCatalog = async () => {
                 slug: "white-musk-elixir",
                 description:
                     "Weightless skin-scent blending clean white musk, iris butter, and warm cashmere woods.",
-                category: categoryBySlug.unisex,
+                category: categoryBySlug["eau-de-parfum"],
                 collections: [collectionBySlug.signature],
                 gender: "Unisex",
                 fragranceFamily: "Musk",
@@ -259,18 +281,94 @@ const seedCatalog = async () => {
                 ],
                 isFeatured: false,
                 isActive: true
+            },
+            {
+                name: "Assam Agarwood Noir",
+                slug: "assam-agarwood-noir",
+                description:
+                    "Deep wild-harvested Assam oud macerated in oak casks with black cardamom, labdanum, and smoked birch.",
+                category: categoryBySlug["extrait-de-parfum"],
+                collections: [
+                    collectionBySlug["royal-collection"],
+                    collectionBySlug.reserve,
+                    collectionBySlug["luxury-oud"]
+                ],
+                gender: "Unisex",
+                fragranceFamily: "Woody",
+                topNotes: ["Black Cardamom", "Nutmeg"],
+                middleNotes: ["Wild Assam Oud", "Turkish Rose"],
+                baseNotes: ["Smoked Birch", "Labdanum", "Ambergris"],
+                images: [
+                    "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=85",
+                    "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=85"
+                ],
+                variants: [
+                    { size: "15ml", sku: "AAN-15ML", price: 89900, stock: 25 },
+                    { size: "50ml", sku: "AAN-50ML", price: 249900, stock: 14 },
+                    { size: "100ml", sku: "AAN-100ML", price: 399900, stock: 8 }
+                ],
+                isFeatured: true,
+                isActive: true
+            },
+            {
+                name: "Cardamom & Vanilla Chai",
+                slug: "cardamom-vanilla-chai",
+                description:
+                    "Cozy gourmand extrait of roasted Madagascar vanilla bean, crushed green elaichi, and caramelized tonka.",
+                category: categoryBySlug["extrait-de-parfum"],
+                collections: [collectionBySlug.signature],
+                gender: "Women",
+                fragranceFamily: "Gourmand",
+                topNotes: ["Green Cardamom", "Cinnamon Leaf"],
+                middleNotes: ["Black Tea", "Almond Milk"],
+                baseNotes: ["Madagascar Vanilla", "Tonka Bean", "Benzoin"],
+                images: [
+                    "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=85",
+                    "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=900&q=85"
+                ],
+                variants: [
+                    { size: "50ml", sku: "CVC-50ML", price: 139900, stock: 22 },
+                    { size: "100ml", sku: "CVC-100ML", price: 229900, stock: 10 }
+                ],
+                isFeatured: false,
+                isActive: true
+            },
+            {
+                name: "Atelier Discovery Set (5 Vials)",
+                slug: "atelier-discovery-set",
+                description:
+                    "Five 2ml Eau de Parfum spray vials featuring Royal Oud, Midnight Amber, Gulab-e-Khas, Cedar & Bergamot, and Mogra Twilight.",
+                category: categoryBySlug["gift-sets"],
+                collections: [collectionBySlug.signature, collectionBySlug["royal-collection"]],
+                gender: "Unisex",
+                fragranceFamily: "Oriental",
+                topNotes: ["Saffron", "Bergamot", "Mandarin"],
+                middleNotes: ["Kannauj Rose", "Mogra Jasmine", "Cardamom"],
+                baseNotes: ["Assam Oud", "Sandalwood", "Amber"],
+                images: [
+                    "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=85",
+                    "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=85"
+                ],
+                variants: [
+                    { size: "5 × 2ml Set", sku: "ADS-10ML", price: 49900, stock: 50 },
+                    { size: "5 × 5ml Coffret", sku: "ADS-25ML", price: 109900, stock: 25 }
+                ],
+                isFeatured: false,
+                isActive: true
             }
         ];
 
         for (const prod of products) {
             await Product.findOneAndUpdate(
                 { slug: prod.slug },
-                { $set: prod },
+                { $setOnInsert: prod },
                 { upsert: true, returnDocument: "after", runValidators: true }
             );
         }
 
-        console.log(`Seeded ${CATEGORIES.length} categories, ${COLLECTIONS.length} collections, and ${products.length} products.`);
+        console.log(
+            `Synchronized seedCatalog non-destructively (${CATEGORIES.length} categories, ${COLLECTIONS.length} collections, ${products.length} products).`
+        );
         await mongoose.disconnect();
         process.exit(0);
     } catch (error) {

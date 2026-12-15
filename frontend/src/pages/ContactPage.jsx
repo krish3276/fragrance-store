@@ -1,12 +1,29 @@
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Mail, MapPin, Phone, Send } from "lucide-react";
 import API from "../api/api";
 
 export default function ContactPage() {
+    const [searchParams] = useSearchParams();
+    const isBespokeGifting = searchParams.get("topic") === "bespoke-gifting";
     const [settings, setSettings] = useState(null);
-    const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
+    const [form, setForm] = useState({
+        name: "",
+        email: "",
+        subject: isBespokeGifting ? "Wedding & Bespoke Gifting Inquiry" : "",
+        message: ""
+    });
     const [submitting, setSubmitting] = useState(false);
     const [status, setStatus] = useState({ type: "", text: "" });
+
+    useEffect(() => {
+        if (isBespokeGifting) {
+            setForm((prev) => ({
+                ...prev,
+                subject: prev.subject || "Wedding & Bespoke Gifting Inquiry"
+            }));
+        }
+    }, [isBespokeGifting]);
 
     useEffect(() => {
         API.get("/settings")
@@ -40,14 +57,28 @@ export default function ContactPage() {
             <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12">
                 <div className="lg:col-span-5 flex flex-col gap-5">
                     <span className="font-label text-[11px] font-semibold uppercase tracking-[0.22em] text-primary-text">
-                        Concierge
+                        {isBespokeGifting ? "Bespoke Gifting Concierge" : "Concierge"}
                     </span>
                     <h1 className="font-display text-4xl sm:text-5xl font-semibold text-on-surface">
-                        We&apos;d Love to Hear From You
+                        {isBespokeGifting
+                            ? "Wedding & Bespoke Gifting"
+                            : "We'd Love to Hear From You"}
                     </h1>
                     <p className="text-sm text-on-surface-variant leading-relaxed">
-                        Need help choosing a signature scent, tracking an order, or curating wedding trousseau gift boxes? Reach out to our Mumbai concierge team.
+                        {isBespokeGifting
+                            ? "Planning wedding favours, bridal trousseau boxes, or corporate gifting? Share your quantity and fragrance preferences with our Mumbai concierge team."
+                            : "Need help choosing a signature scent, tracking an order, or curating wedding trousseau gift boxes? Reach out to our Mumbai concierge team."}
                     </p>
+                    {isBespokeGifting && (
+                        <div>
+                            <Link
+                                to="/shop?category=gift-sets"
+                                className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-primary-text hover:text-on-surface underline underline-offset-4"
+                            >
+                                Browse Ready-to-Ship Gift Sets →
+                            </Link>
+                        </div>
+                    )}
 
                     <div className="flex flex-col gap-4 pt-4 border-t border-outline-variant/70 text-sm">
                         <div className="flex items-start gap-3">

@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
 import { WishlistProvider } from "./context/WishlistContext";
@@ -17,9 +17,30 @@ import OrdersPage from "./pages/OrdersPage";
 import AccountPage from "./pages/AccountPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import AdminRoute from "./components/admin/AdminRoute";
+import AdminLayout from "./components/admin/AdminLayout";
+import { ADMIN_NAV_ITEMS } from "./components/admin/adminNavConfig";
+import AdminLoginPage from "./pages/admin/AdminLoginPage";
+import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
+import AdminProductsPage from "./pages/admin/AdminProductsPage";
+import AdminProductCreatePage from "./pages/admin/AdminProductCreatePage";
+import AdminProductEditPage from "./pages/admin/AdminProductEditPage";
+import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
+import AdminOrderDetailPage from "./pages/admin/AdminOrderDetailPage";
+import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
+import AdminCategoryFormPage from "./pages/admin/AdminCategoryFormPage";
+import AdminCollectionsPage from "./pages/admin/AdminCollectionsPage";
+import AdminCollectionFormPage from "./pages/admin/AdminCollectionFormPage";
+import AdminSectionPlaceholder from "./pages/admin/AdminSectionPlaceholder";
 
 function StorefrontRoute({ children }) {
     return <Layout>{children}</Layout>;
+}
+
+function CollectionRedirect() {
+    const { slug } = useParams();
+    const mappedSlug = slug === "royal" ? "royal-collection" : slug;
+    return <Navigate to={`/shop?collection=${encodeURIComponent(mappedSlug || "")}`} replace />;
 }
 
 export default function App() {
@@ -53,6 +74,7 @@ export default function App() {
                                     </StorefrontRoute>
                                 }
                             />
+                            <Route path="/collections/:slug" element={<CollectionRedirect />} />
                             <Route
                                 path="/product/:slug"
                                 element={
@@ -129,6 +151,113 @@ export default function App() {
                             <Route path="/signup" element={<AuthPage initialMode="register" />} />
                             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                             <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
+                            <Route path="/admin/login" element={<AdminLoginPage />} />
+                            <Route
+                                path="/admin"
+                                element={
+                                    <AdminRoute>
+                                        <Navigate to="/admin/dashboard" replace />
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/products/new"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminProductCreatePage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/products/:productId/edit"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminProductEditPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/orders/:orderId"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminOrderDetailPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/categories/new"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCategoryFormPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/categories/:categoryId/edit"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCategoryFormPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/collections/new"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCollectionFormPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/collections/:collectionId/edit"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCollectionFormPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            {ADMIN_NAV_ITEMS.map((item) => (
+                                <Route
+                                    key={item.path}
+                                    path={item.path}
+                                    element={
+                                        <AdminRoute>
+                                            <AdminLayout>
+                                                {item.path === "/admin/dashboard" ? (
+                                                    <AdminDashboardPage />
+                                                ) : item.path === "/admin/products" ? (
+                                                    <AdminProductsPage />
+                                                ) : item.path === "/admin/orders" ? (
+                                                    <AdminOrdersPage />
+                                                ) : item.path === "/admin/categories" ? (
+                                                    <AdminCategoriesPage />
+                                                ) : item.path === "/admin/collections" ? (
+                                                    <AdminCollectionsPage />
+                                                ) : (
+                                                    <AdminSectionPlaceholder
+                                                        title={item.label}
+                                                        subtitle={item.subtitle}
+                                                    />
+                                                )}
+                                            </AdminLayout>
+                                        </AdminRoute>
+                                    }
+                                />
+                            ))}
                             <Route
                                 path="*"
                                 element={

@@ -22,106 +22,103 @@ import { useWishlist } from "../context/WishlistContext";
 const FRAGRANCES_AUDIENCE = [
     {
         title: "Men's Reserve",
-        subtitle: "Smoky oud, cedarwood & leather",
-        to: "/shop?audience=men"
+        subtitle: "Smoky oud, cedarwood & vetiver",
+        to: "/shop?gender=Men"
     },
     {
         title: "Women's Atelier",
-        subtitle: "Damask rose, mogra & warm amber",
-        to: "/shop?audience=women"
+        subtitle: "Damask rose, mogra & warm vanilla",
+        to: "/shop?gender=Women"
     },
     {
         title: "Unisex Editions",
-        subtitle: "Saffron, bergamot & sandalwood",
-        to: "/shop?audience=unisex"
+        subtitle: "Saffron, bergamot & Mysore sandalwood",
+        to: "/shop?gender=Unisex"
     },
     {
-        title: "All Fragrances",
-        subtitle: "Explore every Eau de Parfum bottle",
+        title: "All Perfumes",
+        subtitle: "Explore every Eau de Parfum & Extrait",
         to: "/shop"
     }
 ];
 
 const FRAGRANCES_FORMATS = [
     {
-        title: "Eau de Parfum Sprays",
-        subtitle: "50ml & 100ml signature atomizers",
+        title: "Eau de Parfum",
+        subtitle: "50ml & 100ml signature everyday sprays",
         tag: "POPULAR",
-        to: "/shop?format=edp"
+        to: "/shop?category=eau-de-parfum"
     },
     {
         title: "Extrait de Parfum",
-        subtitle: "30% pure oil concentration",
-        to: "/shop?format=extrait"
+        subtitle: "Rich high-concentration perfume sprays",
+        to: "/shop?category=extrait-de-parfum"
     },
     {
-        title: "Travel & Pocket Sprays",
-        subtitle: "10ml & 15ml refillable sprays",
-        to: "/shop?format=travel"
-    },
-    {
-        title: "Artisanal Attar Oils",
-        subtitle: "Alcohol-free concentrated botanicals",
-        to: "/shop?format=attar"
+        title: "Discovery & Gift Sets",
+        subtitle: "Curated sample vials & gifting coffrets",
+        to: "/shop?category=gift-sets"
     }
 ];
 
 const OLFACTORY_NOTES = [
-    { title: "Oud & Smoky Resin", to: "/shop?family=oud" },
-    { title: "Floral & Mogra", to: "/shop?family=floral" },
-    { title: "Sandalwood & Cedar", to: "/shop?family=woody" },
-    { title: "Saffron & Warm Spice", to: "/shop?family=spicy" },
-    { title: "Bergamot & Fresh Citrus", to: "/shop?family=fresh" }
+    { title: "Woody", to: "/shop?fragranceFamily=Woody" },
+    { title: "Floral", to: "/shop?fragranceFamily=Floral" },
+    { title: "Oriental", to: "/shop?fragranceFamily=Oriental" },
+    { title: "Fresh", to: "/shop?fragranceFamily=Fresh" },
+    { title: "Musk", to: "/shop?fragranceFamily=Musk" },
+    { title: "Gourmand", to: "/shop?fragranceFamily=Gourmand" }
 ];
 
 const COLLECTIONS_GRID = [
     {
-        title: "Royal Oud Collection",
+        title: "Royal Collection",
         tag: "LUXURY",
-        subtitle: "Aged Assam & Cambodian oud blends",
-        to: "/collections/royal"
+        subtitle: "Aged Assam oud & Kashmiri saffron blends",
+        to: "/shop?collection=royal-collection"
     },
     {
         title: "Signature Line",
         tag: "CORE",
-        subtitle: "Our timeless everyday Eau de Parfums",
-        to: "/collections/signature"
+        subtitle: "Our timeless everyday Aurelia signatures",
+        to: "/shop?collection=signature"
     },
     {
         title: "Small-Batch Reserve",
         tag: "LIMITED",
         subtitle: "Numbered seasonal macerations",
-        to: "/collections/reserve"
+        to: "/shop?collection=reserve"
     },
     {
-        title: "Botanical Soliflores",
+        title: "Botanical Collection",
         tag: "ARTISANAL",
-        subtitle: "Single-flower distillations",
-        to: "/collections/botanical"
+        subtitle: "Botanical and floral-inspired Indian blends",
+        to: "/shop?collection=botanical"
+    },
+    {
+        title: "Luxury Oud Reserve",
+        tag: "OUD",
+        subtitle: "Rare wild Assam agarwood & saffron creations",
+        to: "/shop?collection=luxury-oud"
     }
 ];
 
 const GIFT_SETS_GRID = [
     {
-        title: "Discovery Coffrets",
+        title: "Atelier Discovery Set",
         tag: "BESTSELLER",
-        subtitle: "5 × 5ml & 8 × 2ml sample spray boxes",
-        to: "/gifting/discovery"
+        subtitle: "5 × 2ml & 5 × 5ml curated spray coffrets",
+        to: "/product/atelier-discovery-set"
     },
     {
-        title: "Luxury Gift Sets",
-        subtitle: "Full 100ml bottle + 15ml travel spray",
-        to: "/gifting/luxury-sets"
+        title: "All Gift Sets",
+        subtitle: "Curated perfume boxes for every occasion",
+        to: "/shop?category=gift-sets"
     },
     {
-        title: "Festive & Wedding Trousseau",
-        subtitle: "Custom engraved bottles & velvet coffrets",
-        to: "/gifting/bespoke"
-    },
-    {
-        title: "Digital & Physical Gift Cards",
-        subtitle: "Delivered instantly or in gold-foil sleeves",
-        to: "/gifting/cards"
+        title: "Wedding & Bespoke Gifting",
+        subtitle: "Custom trousseau orders & concierge help",
+        to: "/contact?topic=bespoke-gifting"
     }
 ];
 
@@ -555,11 +552,11 @@ export default function Navbar({ onOpenCart }) {
                                         </p>
                                     </div>
                                     <Link
-                                        to="/shop/discovery-sets"
+                                        to="/product/atelier-discovery-set"
                                         onClick={closeAllMenus}
                                         className="mt-6 inline-flex items-center gap-1.5 font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C9A968] hover:text-[#FAF8F5] transition-colors"
                                     >
-                                        EXPLORE DISCOVERY SETS →
+                                        EXPLORE DISCOVERY SET →
                                     </Link>
                                 </div>
                             </div>
@@ -612,11 +609,11 @@ export default function Navbar({ onOpenCart }) {
                                         </p>
                                     </div>
                                     <Link
-                                        to="/collections/midnight-amber"
+                                        to="/product/midnight-amber"
                                         onClick={closeAllMenus}
                                         className="mt-6 inline-flex items-center gap-1.5 font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C9A968] hover:text-[#FAF8F5] transition-colors"
                                     >
-                                        DISCOVER THE RESERVE →
+                                        DISCOVER MIDNIGHT AMBER →
                                     </Link>
                                 </div>
                             </div>
@@ -763,7 +760,7 @@ export default function Navbar({ onOpenCart }) {
                                                     </Link>
                                                 ))}
                                                 <Link
-                                                    to="/shop/discovery-sets"
+                                                    to="/product/atelier-discovery-set"
                                                     onClick={closeAllMenus}
                                                     className="py-1 text-xs font-semibold text-[#9A7B3E]"
                                                 >
@@ -802,7 +799,7 @@ export default function Navbar({ onOpenCart }) {
                                                     </Link>
                                                 ))}
                                                 <Link
-                                                    to="/collections/midnight-amber"
+                                                    to="/product/midnight-amber"
                                                     onClick={closeAllMenus}
                                                     className="py-1 text-xs font-semibold text-[#9A7B3E]"
                                                 >
@@ -862,6 +859,13 @@ export default function Navbar({ onOpenCart }) {
                                             <p className="text-xs font-semibold text-[#171513]">{user.name}</p>
                                             <p className="text-[11px] text-[#171513]/65">{user.email}</p>
                                         </div>
+                                        <Link
+                                            to="/account"
+                                            onClick={closeAllMenus}
+                                            className="w-full py-2.5 px-3 rounded-sm border border-[#E8E2D7] text-center font-label text-xs font-semibold uppercase tracking-[0.12em] text-[#171513]"
+                                        >
+                                            My Account
+                                        </Link>
                                         <Link
                                             to="/orders"
                                             onClick={closeAllMenus}

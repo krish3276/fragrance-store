@@ -1,0 +1,803 @@
+{
+  "exportedAt": "2026-12-14T06:07:24.315Z",
+  "categories": [
+    {
+      "_id": "6b191fdb5798f84d5d20e21b",
+      "name": "Unisex",
+      "slug": "unisex",
+      "description": "Updated",
+      "image": "https://m.media-amazon.com/images/I/51caNzmS13L._SX522_.jpg",
+      "isActive": true,
+      "createdAt": "2026-12-09T09:31:07.941Z",
+      "updatedAt": "2026-12-11T10:53:39.943Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1a431525cad470bd0f22ee",
+      "slug": "men",
+      "__v": 0,
+      "createdAt": "2026-12-10T06:13:33.550Z",
+      "description": "Bold woody, leather, and smoky oud fragrances for men",
+      "image": "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=800&q=85",
+      "isActive": true,
+      "name": "Men",
+      "updatedAt": "2026-12-11T10:33:08.251Z"
+    },
+    {
+      "_id": "6b1a431525cad470bd0f22ef",
+      "slug": "women",
+      "__v": 0,
+      "createdAt": "2026-12-10T06:13:34.791Z",
+      "description": "Luminous floral, jasmine, and warm amber fragrances for women",
+      "image": "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=800&q=85",
+      "isActive": true,
+      "name": "Women",
+      "updatedAt": "2026-12-11T10:33:08.627Z"
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59ac",
+      "slug": "luxury-oud",
+      "__v": 0,
+      "createdAt": "2026-12-11T10:33:09.013Z",
+      "description": "Rare aged Assam agarwood & Kashmiri saffron decanters",
+      "image": "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=800&q=85",
+      "isActive": true,
+      "name": "Luxury Oud",
+      "updatedAt": "2026-12-11T10:33:09.013Z"
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59ae",
+      "slug": "gift-sets",
+      "__v": 0,
+      "createdAt": "2026-12-11T10:33:09.057Z",
+      "description": "Discovery coffrets and gold-embossed keepsake boxes",
+      "image": "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=800&q=85",
+      "isActive": true,
+      "name": "Gift Sets",
+      "updatedAt": "2026-12-11T10:33:09.057Z"
+    }
+  ],
+  "collections": [
+    {
+      "_id": "6b191cec5798f84d5d20e21a",
+      "name": "New Royal",
+      "slug": "new royal",
+      "description": "Our signature oud and amber luxury",
+      "image": "https://res.cloudinary.com/demo/image/upl",
+      "isActive": false,
+      "createdAt": "2026-12-09T09:18:36.326Z",
+      "updatedAt": "2026-12-10T12:40:48.799Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f0",
+      "slug": "signature",
+      "__v": 0,
+      "createdAt": "2026-12-10T06:13:35.054Z",
+      "description": "Timeless everyday Eau de Parfums",
+      "image": "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=800&q=85",
+      "isActive": true,
+      "name": "Signature Line",
+      "updatedAt": "2026-12-11T10:33:09.111Z"
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f1",
+      "slug": "reserve",
+      "__v": 0,
+      "createdAt": "2026-12-10T06:13:35.082Z",
+      "description": "Numbered seasonal macerations aged in small runs",
+      "image": "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=85",
+      "isActive": true,
+      "name": "Small-Batch Reserve",
+      "updatedAt": "2026-12-11T10:33:09.133Z"
+    },
+    {
+      "_id": "6b1a9b963b7db08185ae5bae",
+      "name": "Men",
+      "slug": "men",
+      "description": "Luxury fragrances crafted for men",
+      "image": "https://res.cloudinary.com/demo/image/upl",
+      "isActive": true,
+      "createdAt": "2026-12-10T12:31:18.423Z",
+      "updatedAt": "2026-12-11T09:13:32.539Z",
+      "__v": 0
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59af",
+      "slug": "royal-collection",
+      "__v": 0,
+      "createdAt": "2026-12-11T10:33:09.086Z",
+      "description": "Aged Assam oud and saffron luxury editions",
+      "image": "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=800&q=85",
+      "isActive": true,
+      "name": "Royal Collection",
+      "updatedAt": "2026-12-11T10:33:09.086Z"
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59b0",
+      "slug": "botanical",
+      "__v": 0,
+      "createdAt": "2026-12-11T10:33:09.155Z",
+      "description": "Single-origin Kannauj floral distillations",
+      "image": "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=900&q=85",
+      "isActive": true,
+      "name": "Botanical Soliflores",
+      "updatedAt": "2026-12-11T10:33:09.155Z"
+    }
+  ],
+  "products": [
+    {
+      "_id": "6b1920265798f84d5d20e21c",
+      "name": "Royal Oud",
+      "slug": "royal-oud",
+      "description": "A regal woody extrait blending Kashmiri saffron, Damask rose, and aged Assam oud over warm golden amber.",
+      "category": {
+        "_id": "6b191fdb5798f84d5d20e21b",
+        "name": "Unisex",
+        "slug": "unisex"
+      },
+      "collections": [
+        {
+          "_id": "6b1bd16525cad470bd0f59af",
+          "slug": "royal-collection",
+          "name": "Royal Collection"
+        },
+        {
+          "_id": "6b1a431625cad470bd0f22f1",
+          "slug": "reserve",
+          "name": "Small-Batch Reserve"
+        }
+      ],
+      "gender": "Unisex",
+      "fragranceFamily": "Woody",
+      "topNotes": [
+        "Kashmiri Saffron",
+        "Bergamot",
+        "Pink Pepper"
+      ],
+      "middleNotes": [
+        "Damask Rose",
+        "Atlas Cedarwood"
+      ],
+      "baseNotes": [
+        "Assam Oud",
+        "Golden Amber",
+        "Sandalwood"
+      ],
+      "images": [
+        "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=85"
+      ],
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "RO-50ML",
+          "price": 149900,
+          "stock": 30,
+          "_id": "6b1bd165f1db568b9d6cdfd0"
+        },
+        {
+          "size": "100ml",
+          "sku": "RO-100ML",
+          "price": 249900,
+          "stock": 15,
+          "_id": "6b1bd165f1db568b9d6cdfd1"
+        }
+      ],
+      "isFeatured": true,
+      "isActive": true,
+      "createdAt": "2026-12-09T09:32:22.512Z",
+      "updatedAt": "2026-12-11T10:33:09.177Z",
+      "__v": 1
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f2",
+      "slug": "midnight-amber",
+      "__v": 0,
+      "baseNotes": [
+        "Warm Amber",
+        "Madagascar Vanilla",
+        "Sandalwood"
+      ],
+      "category": {
+        "_id": "6b191fdb5798f84d5d20e21b",
+        "name": "Unisex",
+        "slug": "unisex"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f1",
+          "slug": "reserve",
+          "name": "Small-Batch Reserve"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.189Z",
+      "description": "Warm spiced cardamom and labdanum resin melting into smoked vanilla bean and Mysore sandalwood.",
+      "fragranceFamily": "Oriental",
+      "gender": "Unisex",
+      "images": [
+        "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": true,
+      "middleNotes": [
+        "Labdanum",
+        "Cinnamon Bark",
+        "Incense"
+      ],
+      "name": "Midnight Amber",
+      "topNotes": [
+        "Green Cardamom",
+        "Pink Pepper",
+        "Blood Orange"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.237Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "MA-50ML",
+          "price": 179900,
+          "stock": 22,
+          "_id": "6b1bd165f1db568b9d6cdfd4"
+        },
+        {
+          "size": "100ml",
+          "sku": "MA-100ML",
+          "price": 299900,
+          "stock": 12,
+          "_id": "6b1bd165f1db568b9d6cdfd5"
+        }
+      ]
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f3",
+      "slug": "gulab-e-khas",
+      "__v": 0,
+      "baseNotes": [
+        "White Musk",
+        "Cashmere Wood",
+        "Benzoin"
+      ],
+      "category": {
+        "_id": "6b1a431525cad470bd0f22ef",
+        "slug": "women",
+        "name": "Women"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f0",
+          "slug": "signature",
+          "name": "Signature Line"
+        },
+        {
+          "_id": "6b1bd16525cad470bd0f59af",
+          "slug": "royal-collection",
+          "name": "Royal Collection"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.229Z",
+      "description": "Dewy Kannauj rose petals layered with night-blooming mogra jasmine and soft white musk.",
+      "fragranceFamily": "Floral",
+      "gender": "Women",
+      "images": [
+        "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": true,
+      "middleNotes": [
+        "Kannauj Rose",
+        "Mogra Jasmine",
+        "Peony"
+      ],
+      "name": "Gulab-e-Khas",
+      "topNotes": [
+        "Mandarin Zest",
+        "White Peach"
+      ],
+      "updatedAt": "2026-12-11T11:09:04.929Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "GK-50ML",
+          "price": 129900,
+          "stock": 25,
+          "_id": "6b1bd165f1db568b9d6cdfd8"
+        },
+        {
+          "size": "100ml",
+          "sku": "GK-100ML",
+          "price": 219900,
+          "stock": 13,
+          "_id": "6b1bd165f1db568b9d6cdfd9"
+        }
+      ]
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f4",
+      "slug": "cedar-bergamot",
+      "__v": 0,
+      "baseNotes": [
+        "Himalayan Cedar",
+        "Haitian Vetiver",
+        "Oakmoss"
+      ],
+      "category": {
+        "_id": "6b1a431525cad470bd0f22ee",
+        "slug": "men",
+        "name": "Men"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f0",
+          "slug": "signature",
+          "name": "Signature Line"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.253Z",
+      "description": "Crisp Calabrian bergamot and crushed coriander over smoky Himalayan cedar and vetiver.",
+      "fragranceFamily": "Fresh",
+      "gender": "Men",
+      "images": [
+        "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1590736704728-f4730bb30770?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": true,
+      "middleNotes": [
+        "Clary Sage",
+        "Geranium",
+        "Black Tea"
+      ],
+      "name": "Cedar & Bergamot",
+      "topNotes": [
+        "Bergamot",
+        "Crushed Lemon",
+        "Coriander"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.294Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "CB-50ML",
+          "price": 119900,
+          "stock": 30,
+          "_id": "6b1bd165f1db568b9d6cdfdc"
+        },
+        {
+          "size": "100ml",
+          "sku": "CB-100ML",
+          "price": 199900,
+          "stock": 18,
+          "_id": "6b1bd165f1db568b9d6cdfdd"
+        }
+      ]
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f5",
+      "slug": "saffron-velvet",
+      "__v": 0,
+      "baseNotes": [
+        "Suede Leather",
+        "Ambergris",
+        "Patchouli"
+      ],
+      "category": {
+        "_id": "6b191fdb5798f84d5d20e21b",
+        "name": "Unisex",
+        "slug": "unisex"
+      },
+      "collections": [
+        {
+          "_id": "6b1bd16525cad470bd0f59af",
+          "slug": "royal-collection",
+          "name": "Royal Collection"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.276Z",
+      "description": "Opulent saffron threads and roasted tonka bean wrapped in suede leather and ambergris accord.",
+      "fragranceFamily": "Oriental",
+      "gender": "Unisex",
+      "images": [
+        "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": false,
+      "middleNotes": [
+        "Turkish Rose",
+        "Roasted Tonka"
+      ],
+      "name": "Saffron Velvet",
+      "topNotes": [
+        "Saffron",
+        "Nutmeg"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.317Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "SV-50ML",
+          "price": 189900,
+          "stock": 16,
+          "_id": "6b1bd165f1db568b9d6cdfe0"
+        },
+        {
+          "size": "100ml",
+          "sku": "SV-100ML",
+          "price": 319900,
+          "stock": 10,
+          "_id": "6b1bd165f1db568b9d6cdfe1"
+        }
+      ]
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f6",
+      "slug": "mogra-twilight",
+      "__v": 0,
+      "baseNotes": [
+        "Creamy Sandalwood",
+        "Vanilla Orchid"
+      ],
+      "category": {
+        "_id": "6b1a431525cad470bd0f22ef",
+        "slug": "women",
+        "name": "Women"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f0",
+          "slug": "signature",
+          "name": "Signature Line"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.300Z",
+      "description": "Intoxicating Indian jasmine sambac balanced with creamy tuberose and golden sandalwood.",
+      "fragranceFamily": "Floral",
+      "gender": "Women",
+      "images": [
+        "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": false,
+      "middleNotes": [
+        "Mogra Jasmine",
+        "Tuberose",
+        "Ylang-Ylang"
+      ],
+      "name": "Mogra Twilight",
+      "topNotes": [
+        "Neroli",
+        "Pear Blossom"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.344Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "MT-50ML",
+          "price": 149900,
+          "stock": 20,
+          "_id": "6b1bd165f1db568b9d6cdfe4"
+        },
+        {
+          "size": "100ml",
+          "sku": "MT-100ML",
+          "price": 249900,
+          "stock": 12,
+          "_id": "6b1bd165f1db568b9d6cdfe5"
+        }
+      ]
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f7",
+      "slug": "smoked-vetiver",
+      "__v": 0,
+      "baseNotes": [
+        "Charred Cedar",
+        "Dark Patchouli",
+        "Guaiac Wood"
+      ],
+      "category": {
+        "_id": "6b1a431525cad470bd0f22ee",
+        "slug": "men",
+        "name": "Men"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f1",
+          "slug": "reserve",
+          "name": "Small-Batch Reserve"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.333Z",
+      "description": "Earthy North Indian khus roots charred over dry cedar, black pepper, and dark patchouli.",
+      "fragranceFamily": "Woody",
+      "gender": "Men",
+      "images": [
+        "https://images.unsplash.com/photo-1590736704728-f4730bb30770?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": false,
+      "middleNotes": [
+        "Roasted Khus",
+        "Cypress"
+      ],
+      "name": "Smoked Vetiver",
+      "topNotes": [
+        "Black Pepper",
+        "Grapefruit Peel"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.371Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "SMV-50ML",
+          "price": 159900,
+          "stock": 18,
+          "_id": "6b1bd165f1db568b9d6cdfe8"
+        },
+        {
+          "size": "100ml",
+          "sku": "SMV-100ML",
+          "price": 269900,
+          "stock": 9,
+          "_id": "6b1bd165f1db568b9d6cdfe9"
+        }
+      ]
+    },
+    {
+      "_id": "6b1a431625cad470bd0f22f8",
+      "slug": "white-musk-elixir",
+      "__v": 0,
+      "baseNotes": [
+        "White Musk",
+        "Cashmere Wood",
+        "Soft Amber"
+      ],
+      "category": {
+        "_id": "6b191fdb5798f84d5d20e21b",
+        "name": "Unisex",
+        "slug": "unisex"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f0",
+          "slug": "signature",
+          "name": "Signature Line"
+        }
+      ],
+      "createdAt": "2026-12-10T06:13:35.356Z",
+      "description": "Weightless skin-scent blending clean white musk, iris butter, and warm cashmere woods.",
+      "fragranceFamily": "Musk",
+      "gender": "Unisex",
+      "images": [
+        "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": false,
+      "middleNotes": [
+        "Iris Butter",
+        "Ambrette Seed"
+      ],
+      "name": "White Musk Elixir",
+      "topNotes": [
+        "Aldehydes",
+        "White Tea"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.400Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "WME-50ML",
+          "price": 139900,
+          "stock": 24,
+          "_id": "6b1bd165f1db568b9d6cdfec"
+        },
+        {
+          "size": "100ml",
+          "sku": "WME-100ML",
+          "price": 229900,
+          "stock": 15,
+          "_id": "6b1bd165f1db568b9d6cdfed"
+        }
+      ]
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59b1",
+      "slug": "assam-agarwood-noir",
+      "__v": 0,
+      "baseNotes": [
+        "Smoked Birch",
+        "Labdanum",
+        "Ambergris"
+      ],
+      "category": {
+        "_id": "6b1bd16525cad470bd0f59ac",
+        "slug": "luxury-oud",
+        "name": "Luxury Oud"
+      },
+      "collections": [
+        {
+          "_id": "6b1bd16525cad470bd0f59af",
+          "slug": "royal-collection",
+          "name": "Royal Collection"
+        },
+        {
+          "_id": "6b1a431625cad470bd0f22f1",
+          "slug": "reserve",
+          "name": "Small-Batch Reserve"
+        }
+      ],
+      "createdAt": "2026-12-11T10:33:09.427Z",
+      "description": "Deep wild-harvested Assam oud macerated in oak casks with black cardamom, labdanum, and smoked birch.",
+      "fragranceFamily": "Woody",
+      "gender": "Unisex",
+      "images": [
+        "https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": true,
+      "middleNotes": [
+        "Wild Assam Oud",
+        "Turkish Rose"
+      ],
+      "name": "Assam Agarwood Noir",
+      "topNotes": [
+        "Black Cardamom",
+        "Nutmeg"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.427Z",
+      "variants": [
+        {
+          "size": "15ml",
+          "sku": "AAN-15ML",
+          "price": 89900,
+          "stock": 25,
+          "_id": "6b1bd165f1db568b9d6cdff0"
+        },
+        {
+          "size": "50ml",
+          "sku": "AAN-50ML",
+          "price": 249900,
+          "stock": 14,
+          "_id": "6b1bd165f1db568b9d6cdff1"
+        },
+        {
+          "size": "100ml",
+          "sku": "AAN-100ML",
+          "price": 399900,
+          "stock": 8,
+          "_id": "6b1bd165f1db568b9d6cdff2"
+        }
+      ]
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59b3",
+      "slug": "cardamom-vanilla-chai",
+      "__v": 0,
+      "baseNotes": [
+        "Madagascar Vanilla",
+        "Tonka Bean",
+        "Benzoin"
+      ],
+      "category": {
+        "_id": "6b1a431525cad470bd0f22ef",
+        "slug": "women",
+        "name": "Women"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f0",
+          "slug": "signature",
+          "name": "Signature Line"
+        }
+      ],
+      "createdAt": "2026-12-11T10:33:09.486Z",
+      "description": "Cozy gourmand extrait of roasted Madagascar vanilla bean, crushed green elaichi, and caramelized tonka.",
+      "fragranceFamily": "Gourmand",
+      "gender": "Women",
+      "images": [
+        "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1563170351-be82bc888aa4?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": false,
+      "middleNotes": [
+        "Black Tea",
+        "Almond Milk"
+      ],
+      "name": "Cardamom & Vanilla Chai",
+      "topNotes": [
+        "Green Cardamom",
+        "Cinnamon Leaf"
+      ],
+      "updatedAt": "2026-12-11T10:33:09.486Z",
+      "variants": [
+        {
+          "size": "50ml",
+          "sku": "CVC-50ML",
+          "price": 139900,
+          "stock": 22,
+          "_id": "6b1bd165f1db568b9d6cdffa"
+        },
+        {
+          "size": "100ml",
+          "sku": "CVC-100ML",
+          "price": 229900,
+          "stock": 10,
+          "_id": "6b1bd165f1db568b9d6cdffb"
+        }
+      ]
+    },
+    {
+      "_id": "6b1bd16525cad470bd0f59b4",
+      "slug": "atelier-discovery-set",
+      "__v": 0,
+      "baseNotes": [
+        "Assam Oud",
+        "Sandalwood",
+        "Amber"
+      ],
+      "category": {
+        "_id": "6b1bd16525cad470bd0f59ae",
+        "slug": "gift-sets",
+        "name": "Gift Sets"
+      },
+      "collections": [
+        {
+          "_id": "6b1a431625cad470bd0f22f0",
+          "slug": "signature",
+          "name": "Signature Line"
+        },
+        {
+          "_id": "6b1bd16525cad470bd0f59af",
+          "slug": "royal-collection",
+          "name": "Royal Collection"
+        }
+      ],
+      "createdAt": "2026-12-11T10:33:09.510Z",
+      "description": "Five 2ml Eau de Parfum spray vials featuring Royal Oud, Midnight Amber, Gulab-e-Khas, Cedar & Bergamot, and Mogra Twilight.",
+      "fragranceFamily": "Oriental",
+      "gender": "Unisex",
+      "images": [
+        "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=900&q=85",
+        "https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=900&q=85"
+      ],
+      "isActive": true,
+      "isFeatured": false,
+      "middleNotes": [
+        "Kannauj Rose",
+        "Mogra Jasmine",
+        "Cardamom"
+      ],
+      "name": "Atelier Discovery Set (5 Vials)",
+      "topNotes": [
+        "Saffron",
+        "Bergamot",
+        "Mandarin"
+      ],
+      "updatedAt": "2026-12-11T10:37:10.404Z",
+      "variants": [
+        {
+          "size": "5 × 2ml Set",
+          "sku": "ADS-10ML",
+          "price": 49900,
+          "stock": 49,
+          "_id": "6b1bd165f1db568b9d6cdffe"
+        },
+        {
+          "size": "5 × 5ml Coffret",
+          "sku": "ADS-25ML",
+          "price": 109900,
+          "stock": 25,
+          "_id": "6b1bd165f1db568b9d6cdfff"
+        }
+      ]
+    }
+  ]
+}
