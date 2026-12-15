@@ -33,6 +33,8 @@ import AdminCollectionsPage from "./pages/admin/AdminCollectionsPage";
 import AdminCollectionFormPage from "./pages/admin/AdminCollectionFormPage";
 import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminCouponFormPage from "./pages/admin/AdminCouponFormPage";
+import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
+import AdminContentPage from "./pages/admin/AdminContentPage";
 import AdminSectionPlaceholder from "./pages/admin/AdminSectionPlaceholder";
 
 function StorefrontRoute({ children }) {
@@ -271,6 +273,10 @@ export default function App() {
                                                     <AdminCollectionsPage />
                                                 ) : item.path === "/admin/coupons" ? (
                                                     <AdminCouponsPage />
+                                                ) : item.path === "/admin/settings" ? (
+                                                    <AdminSettingsPage />
+                                                ) : item.path === "/admin/content" ? (
+                                                    <AdminContentPage />
                                                 ) : (
                                                     <AdminSectionPlaceholder
                                                         title={item.label}

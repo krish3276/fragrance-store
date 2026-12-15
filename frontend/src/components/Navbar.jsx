@@ -154,9 +154,15 @@ export default function Navbar({ onOpenCart }) {
             .then((res) => {
                 if (!mounted) return;
                 const bar = res.data?.data?.content?.announcementBar;
-                if (bar?.enabled && bar?.text) setAnnouncement(bar);
+                if (bar?.enabled && bar?.text?.trim()) {
+                    setAnnouncement(bar);
+                } else {
+                    setAnnouncement(null);
+                }
             })
-            .catch(() => {});
+            .catch(() => {
+                if (mounted) setAnnouncement(null);
+            });
         return () => {
             mounted = false;
         };
@@ -227,21 +233,44 @@ export default function Navbar({ onOpenCart }) {
             onMouseLeave={() => setActiveMenu(null)}
             className="sticky top-0 z-40 w-full"
         >
-            {/* Top Announcement Strip */}
-            <div className="bg-[#171513] text-[#C9A968] py-2 px-4 text-center border-b border-[#9A7B3E]/25">
-                {announcement ? (
-                    <Link
-                        to={announcement.link || "/shop"}
-                        className="font-label text-[11px] tracking-[0.2em] uppercase hover:text-[#FAF8F5] transition-colors"
-                    >
-                        {announcement.text}
-                    </Link>
-                ) : (
-                    <p className="font-label text-[10px] sm:text-[11px] tracking-[0.2em] uppercase">
-                        Complimentary Pan-India Shipping Above ₹999 &nbsp;•&nbsp; Cash on Delivery &amp; UPI Available
-                    </p>
-                )}
-            </div>
+            {/* Top Announcement Strip — only rendered when enabled and non-empty */}
+            {announcement?.enabled && announcement?.text?.trim() ? (
+                <div className="bg-[#171513] text-[#C9A968] py-2 px-4 text-center border-b border-[#9A7B3E]/25">
+                    {announcement.link?.trim() ? (
+                        /^https?:\/\//i.test(announcement.link.trim()) ? (
+                            <a
+                                href={announcement.link.trim()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="font-label text-[10px] sm:text-[11px] tracking-[0.2em] uppercase hover:text-[#FAF8F5] transition-colors inline-flex items-center gap-2 flex-wrap justify-center"
+                            >
+                                <span>{announcement.text.trim()}</span>
+                                {announcement.linkText?.trim() && (
+                                    <span className="underline underline-offset-4 text-[#FAF8F5]">
+                                        {announcement.linkText.trim()}
+                                    </span>
+                                )}
+                            </a>
+                        ) : (
+                            <Link
+                                to={announcement.link.trim()}
+                                className="font-label text-[10px] sm:text-[11px] tracking-[0.2em] uppercase hover:text-[#FAF8F5] transition-colors inline-flex items-center gap-2 flex-wrap justify-center"
+                            >
+                                <span>{announcement.text.trim()}</span>
+                                {announcement.linkText?.trim() && (
+                                    <span className="underline underline-offset-4 text-[#FAF8F5]">
+                                        {announcement.linkText.trim()}
+                                    </span>
+                                )}
+                            </Link>
+                        )
+                    ) : (
+                        <p className="font-label text-[10px] sm:text-[11px] tracking-[0.2em] uppercase">
+                            {announcement.text.trim()}
+                        </p>
+                    )}
+                </div>
+            ) : null}
 
             {/* Main 3-Zone Header */}
             <div

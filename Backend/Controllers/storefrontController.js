@@ -20,10 +20,32 @@ const CONTACT_STATUS_MAP = {
 
 const DEFAULT_HOMEPAGE_CONTENT = {
     key: "homepage",
-    announcementBar: { enabled: false, text: "", link: "" },
+    announcementBar: { enabled: false, text: "", linkText: "", link: "" },
     heroBanners: [],
     featuredSections: {},
     isActive: true
+};
+
+const isSafeLinkUrl = (value) => {
+    if (value === undefined || value === null || String(value).trim() === "") return true;
+    const trimmed = String(value).trim();
+    if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
+    try {
+        const parsed = new URL(trimmed);
+        return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+        return false;
+    }
+};
+
+const validateSafeLink = (value, fieldName) => {
+    if (!isSafeLinkUrl(value)) {
+        throw new AppError(
+            `${fieldName} must be a relative path (starting with /) or an http/https URL`,
+            400,
+            "VALIDATION_ERROR"
+        );
+    }
 };
 
 const DEFAULT_STORE_SETTINGS = {
@@ -42,12 +64,27 @@ const DEFAULT_STORE_SETTINGS = {
  */
 const getPublicContent = async (req, res, next) => {
     try {
-        const content = await SiteContent.findOne({ key: "homepage", isActive: true });
+        const contentDoc = await SiteContent.findOne({ key: "homepage", isActive: true }).lean();
+        if (!contentDoc) {
+            return sendSuccess(res, {
+                statusCode: 200,
+                message: "Site content fetched successfully",
+                data: { content: DEFAULT_HOMEPAGE_CONTENT }
+            });
+        }
+
+        const activeBanners = (contentDoc.heroBanners || [])
+            .filter((b) => b.isActive !== false)
+            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+
         return sendSuccess(res, {
             statusCode: 200,
             message: "Site content fetched successfully",
             data: {
-                content: content || DEFAULT_HOMEPAGE_CONTENT
+                content: {
+                    ...contentDoc,
+                    heroBanners: activeBanners
+                }
             }
         });
     } catch (error) {
@@ -80,9 +117,62 @@ const adminGetContent = async (req, res, next) => {
 const adminUpdateContent = async (req, res, next) => {
     try {
         const update = {};
-        if (req.body.announcementBar !== undefined) update.announcementBar = req.body.announcementBar;
-        if (req.body.heroBanners !== undefined) update.heroBanners = req.body.heroBanners;
-        if (req.body.featuredSections !== undefined) update.featuredSections = req.body.featuredSections;
+        if (req.body.announcementBar !== undefined) {
+            const bar = req.body.announcementBar || {};
+            validateSafeLink(bar.link, "announcementBar.link");
+            update.announcementBar = {
+                enabled: Boolean(bar.enabled),
+                text: bar.text !== undefined ? String(bar.text).trim() : "",
+                linkText: bar.linkText !== undefined ? String(bar.linkText).trim() : "",
+                link: bar.link !== undefined ? String(bar.link).trim() : ""
+            };
+        }
+
+        if (req.body.heroBanners !== undefined) {
+            if (!Array.isArray(req.body.heroBanners)) {
+                throw new AppError("heroBanners must be an array", 400, "VALIDATION_ERROR");
+            }
+            update.heroBanners = req.body.heroBanners.map((b, idx) => {
+                if (!b || typeof b !== "object") {
+                    throw new AppError(`heroBanners[${idx}] must be an object`, 400, "VALIDATION_ERROR");
+                }
+                const title = b.title !== undefined ? String(b.title).trim() : "";
+                const image = b.image !== undefined ? String(b.image).trim() : "";
+                if (!title && !image) {
+                    throw new AppError(
+                        `heroBanners[${idx}] must include at least a title or image`,
+                        400,
+                        "VALIDATION_ERROR"
+                    );
+                }
+                validateSafeLink(b.ctaLink, `heroBanners[${idx}].ctaLink`);
+                if (image) validateSafeLink(image, `heroBanners[${idx}].image`);
+
+                const orderVal = Number(b.displayOrder);
+                return {
+                    ...(b._id && mongoose.Types.ObjectId.isValid(b._id) ? { _id: b._id } : {}),
+                    title,
+                    subtitle: b.subtitle !== undefined ? String(b.subtitle).trim() : "",
+                    image,
+                    ctaText: b.ctaText !== undefined ? String(b.ctaText).trim() : "",
+                    ctaLink: b.ctaLink !== undefined ? String(b.ctaLink).trim() : "",
+                    displayOrder: Number.isFinite(orderVal) ? orderVal : idx,
+                    isActive: b.isActive !== undefined ? Boolean(b.isActive) : true
+                };
+            });
+        }
+
+        if (req.body.featuredSections !== undefined) {
+            const sections = req.body.featuredSections || {};
+            if (sections.discovery && typeof sections.discovery === "object") {
+                const disc = sections.discovery;
+                validateSafeLink(disc.image, "featuredSections.discovery.image");
+                validateSafeLink(disc.primaryCtaLink, "featuredSections.discovery.primaryCtaLink");
+                validateSafeLink(disc.secondaryCtaLink, "featuredSections.discovery.secondaryCtaLink");
+            }
+            update.featuredSections = sections;
+        }
+
         if (req.body.isActive !== undefined) update.isActive = Boolean(req.body.isActive);
 
         const content = await SiteContent.findOneAndUpdate(

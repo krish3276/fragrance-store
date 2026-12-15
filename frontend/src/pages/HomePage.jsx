@@ -6,6 +6,8 @@ import {
     Award,
     BadgeCheck,
     ChevronDown,
+    ChevronLeft,
+    ChevronRight,
     Droplets,
     Heart,
     Leaf,
@@ -168,10 +170,24 @@ export default function HomePage() {
     const [liveProducts, setLiveProducts] = useState([]);
     const [liveCategories, setLiveCategories] = useState([]);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
-    const [heroBanner, setHeroBanner] = useState(null);
+    const [heroBanners, setHeroBanners] = useState([]);
+    const [discoveryContent, setDiscoveryContent] = useState(null);
+    const [currentSlide, setCurrentSlide] = useState(0);
+    const [contentLoading, setContentLoading] = useState(true);
+    const [isBannerPaused, setIsBannerPaused] = useState(false);
+    const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
     const [addingId, setAddingId] = useState(null);
     const [newsletterEmail, setNewsletterEmail] = useState("");
     const [newsletterState, setNewsletterState] = useState({ loading: false, success: "", error: "" });
+
+    useEffect(() => {
+        if (typeof window === "undefined" || !window.matchMedia) return;
+        const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        setPrefersReducedMotion(mq.matches);
+        const onChange = (e) => setPrefersReducedMotion(e.matches);
+        mq.addEventListener?.("change", onChange);
+        return () => mq.removeEventListener?.("change", onChange);
+    }, []);
 
     useEffect(() => {
         let mounted = true;
@@ -193,15 +209,40 @@ export default function HomePage() {
             }
             setCategoriesLoading(false);
             if (contentRes.status === "fulfilled") {
-                const banners = contentRes.value.data?.data?.content?.heroBanners || [];
-                const active = banners.find((b) => b.isActive !== false && b.title);
-                if (active) setHeroBanner(active);
+                const content = contentRes.value.data?.data?.content;
+                const banners = (content?.heroBanners || [])
+                    .filter((b) => b && b.isActive !== false && (b.title || b.image))
+                    .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+                setHeroBanners(banners);
+                setCurrentSlide(0);
+                if (content?.featuredSections?.discovery) {
+                    setDiscoveryContent(content.featuredSections.discovery);
+                }
             }
+            setContentLoading(false);
         });
         return () => {
             mounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        if (heroBanners.length <= 1 || isBannerPaused || prefersReducedMotion) return;
+        const timer = window.setInterval(() => {
+            setCurrentSlide((prev) => (prev + 1) % heroBanners.length);
+        }, 6000);
+        return () => window.clearInterval(timer);
+    }, [heroBanners.length, isBannerPaused, prefersReducedMotion]);
+
+    const activeBanner = heroBanners.length > 0 ? heroBanners[currentSlide % heroBanners.length] : null;
+    const goToPrevSlide = () => {
+        if (heroBanners.length <= 1) return;
+        setCurrentSlide((prev) => (prev - 1 + heroBanners.length) % heroBanners.length);
+    };
+    const goToNextSlide = () => {
+        if (heroBanners.length <= 1) return;
+        setCurrentSlide((prev) => (prev + 1) % heroBanners.length);
+    };
 
     const wishlistIds = new Set(wishlistProducts.map((p) => String(p._id)));
 
@@ -294,21 +335,45 @@ export default function HomePage() {
             {/* 1. BRIGHT SUNLIT PARALLAX HERO */}
             <section
                 ref={heroRef}
-                className="relative min-h-[620px] lg:min-h-[86vh] flex items-center bg-surface overflow-hidden"
+                aria-roledescription={heroBanners.length > 1 ? "carousel" : undefined}
+                aria-label={heroBanners.length > 1 ? "Featured fragrance banners" : undefined}
+                tabIndex={heroBanners.length > 1 ? 0 : undefined}
+                onMouseEnter={() => setIsBannerPaused(true)}
+                onMouseLeave={() => setIsBannerPaused(false)}
+                onFocus={() => setIsBannerPaused(true)}
+                onBlur={() => setIsBannerPaused(false)}
+                onKeyDown={(e) => {
+                    if (heroBanners.length <= 1) return;
+                    if (e.key === "ArrowLeft") {
+                        e.preventDefault();
+                        goToPrevSlide();
+                    } else if (e.key === "ArrowRight") {
+                        e.preventDefault();
+                        goToNextSlide();
+                    }
+                }}
+                className="relative min-h-[620px] lg:min-h-[86vh] flex items-center bg-surface overflow-hidden focus:outline-none"
             >
                 <motion.div
                     style={{ y: heroImageY, scale: heroImageScale }}
                     className="absolute inset-0 will-change-transform"
                 >
-                    <img
-                        src={heroBannerImg}
-                        alt="Aurelia sunlit crystal Eau de Parfum bottle on warm travertine"
-                        className="w-full h-full object-cover object-center opacity-100"
-                    />
+                    {contentLoading ? (
+                        <div className="w-full h-full bg-surface-container-low animate-pulse" />
+                    ) : (
+                        <img
+                            key={activeBanner?._id || activeBanner?.image || "default-hero"}
+                            src={activeBanner?.image || heroBannerImg}
+                            alt={activeBanner?.title || "Aurelia sunlit crystal Eau de Parfum bottle on warm travertine"}
+                            onError={(e) => {
+                                if (e.currentTarget.dataset.fallbackApplied) return;
+                                e.currentTarget.dataset.fallbackApplied = "true";
+                                e.currentTarget.src = heroBannerImg;
+                            }}
+                            className="w-full h-full object-cover object-center"
+                        />
+                    )}
                 </motion.div>
-
-                <div className="absolute inset-0 bg-gradient-to-r from-warm-ivory/95 via-warm-ivory/80 to-warm-ivory/45" />
-                <div className="absolute inset-0 bg-gradient-to-t from-warm-ivory/85 via-transparent to-warm-ivory/35" />
 
                 <motion.div
                     style={{ opacity: heroContentOpacity }}
@@ -328,26 +393,35 @@ export default function HomePage() {
                         </motion.div>
 
                         <motion.h1
+                            key={`title-${activeBanner?._id || currentSlide}`}
                             initial={{ opacity: 0, y: 24 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.85, delay: 0.12, ease: EASE_LUXURY }}
                             className="font-display text-4xl sm:text-5xl lg:text-[64px] lg:leading-[1.08] font-semibold text-on-surface tracking-[-0.02em]"
                         >
-                            Perfume is invisible{" "}
-                            <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#8C6B23] via-champagne-gold to-[#705318] animate-gold-shimmer px-0.5">
-                                signature
-                            </span>
-                            <br />
-                            you leave behind...
+                            {activeBanner?.title ? (
+                                activeBanner.title
+                            ) : (
+                                <>
+                                    Perfume is invisible{" "}
+                                    <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#8C6B23] via-champagne-gold to-[#705318] animate-gold-shimmer px-0.5">
+                                        signature
+                                    </span>
+                                    <br />
+                                    you leave behind...
+                                </>
+                            )}
                         </motion.h1>
 
                         <motion.p
+                            key={`sub-${activeBanner?._id || currentSlide}`}
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.85, delay: 0.24, ease: EASE_LUXURY }}
                             className="font-body text-sm sm:text-base text-on-surface/80 max-w-lg leading-relaxed"
                         >
-                            Sunlit jasmine, Kashmiri saffron, and aged Indian woods blended in small batches for enduring 8+ hour sillage.
+                            {activeBanner?.subtitle ||
+                                "Sunlit jasmine, Kashmiri saffron, and aged Indian woods blended in small batches for enduring 8+ hour sillage."}
                         </motion.p>
 
                         <motion.div
@@ -356,13 +430,25 @@ export default function HomePage() {
                             transition={{ duration: 0.85, delay: 0.36, ease: EASE_LUXURY }}
                             className="flex flex-wrap items-center gap-4 pt-2"
                         >
-                            <Link
-                                to={heroBanner?.ctaLink || "/shop"}
-                                className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
-                            >
-                                <span>{heroBanner?.ctaText || "Explore Fragrances"}</span>
-                                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                            </Link>
+                            {/^https?:\/\//i.test(activeBanner?.ctaLink || "") ? (
+                                <a
+                                    href={activeBanner.ctaLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
+                                >
+                                    <span>{activeBanner?.ctaText || "Explore Fragrances"}</span>
+                                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                                </a>
+                            ) : (
+                                <Link
+                                    to={activeBanner?.ctaLink || "/shop"}
+                                    className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
+                                >
+                                    <span>{activeBanner?.ctaText || "Explore Fragrances"}</span>
+                                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                                </Link>
+                            )}
                             <Link
                                 to="/shop?fragranceFamily=Woody"
                                 className="inline-flex items-center gap-2 px-7 py-3.5 rounded-sm border border-charcoal/40 bg-surface-container-lowest/70 text-on-surface hover:bg-charcoal hover:text-on-charcoal font-label text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-xs transition-all duration-200"
@@ -371,37 +457,66 @@ export default function HomePage() {
                             </Link>
                         </motion.div>
                     </div>
-
-                    <motion.div
-                        initial={{ opacity: 0, y: 28 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.9, delay: 0.45, ease: EASE_LUXURY }}
-                        className="hidden lg:block lg:col-span-5 justify-self-end"
-                    >
-                        <div className="animate-float-slow w-80 backdrop-blur-xl bg-surface-container-lowest/80 border border-outline-variant/70 rounded-xl p-6 text-on-surface shadow-[0_24px_60px_-20px_rgba(27,27,27,0.2)]">
-                            <span className="font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-text">
-                                Signature Accord
-                            </span>
-                            <h3 className="font-headline text-2xl font-semibold mt-1 mb-4 text-on-surface">
-                                Royal Saffron &amp; Jasmine
-                            </h3>
-                            <div className="flex flex-col gap-2.5 text-xs border-t border-outline-variant/60 pt-4">
-                                <div className="flex justify-between">
-                                    <span className="text-on-surface-variant">Top Notes</span>
-                                    <span className="text-primary-text font-semibold">Saffron, Bergamot</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-on-surface-variant">Heart Notes</span>
-                                    <span className="text-on-surface font-medium">Mogra Jasmine, Rose</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-on-surface-variant">Base Notes</span>
-                                    <span className="text-on-surface font-medium">Sandalwood, Amber</span>
-                                </div>
-                            </div>
-                        </div>
-                    </motion.div>
                 </motion.div>
+
+                {heroBanners.length > 1 && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={goToPrevSlide}
+                            aria-label="Previous banner"
+                            className="hidden md:flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-surface-container-lowest/80 hover:bg-charcoal hover:text-on-charcoal text-on-surface border border-outline-variant/70 items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
+                        >
+                            <ChevronLeft className="w-5 h-5" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={goToNextSlide}
+                            aria-label="Next banner"
+                            className="hidden md:flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-surface-container-lowest/80 hover:bg-charcoal hover:text-on-charcoal text-on-surface border border-outline-variant/70 items-center justify-center backdrop-blur-sm transition-colors cursor-pointer"
+                        >
+                            <ChevronRight className="w-5 h-5" />
+                        </button>
+                        <div
+                            className="absolute bottom-16 md:bottom-6 right-4 sm:right-8 z-20 flex items-center gap-2.5 bg-surface-container-lowest/80 backdrop-blur-sm px-3 py-1.5 rounded-full border border-outline-variant/60"
+                            role="group"
+                            aria-label="Banner slide controls"
+                        >
+                            <button
+                                type="button"
+                                onClick={goToPrevSlide}
+                                aria-label="Previous banner"
+                                className="md:hidden text-on-surface hover:text-primary-text p-0.5 cursor-pointer"
+                            >
+                                <ChevronLeft className="w-4 h-4" />
+                            </button>
+                            <div className="flex items-center gap-1.5">
+                                {heroBanners.map((b, idx) => (
+                                    <button
+                                        key={b._id || idx}
+                                        type="button"
+                                        onClick={() => setCurrentSlide(idx)}
+                                        aria-label={`Go to slide ${idx + 1}`}
+                                        aria-current={idx === currentSlide ? "true" : undefined}
+                                        className={`h-2 rounded-full transition-all cursor-pointer ${
+                                            idx === currentSlide
+                                                ? "w-6 bg-charcoal"
+                                                : "w-2 bg-charcoal/30 hover:bg-charcoal/55"
+                                        }`}
+                                    />
+                                ))}
+                            </div>
+                            <button
+                                type="button"
+                                onClick={goToNextSlide}
+                                aria-label="Next banner"
+                                className="md:hidden text-on-surface hover:text-primary-text p-0.5 cursor-pointer"
+                            >
+                                <ChevronRight className="w-4 h-4" />
+                            </button>
+                        </div>
+                    </>
+                )}
 
                 <a
                     href="#offers"
@@ -619,8 +734,12 @@ export default function HomePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
                     {displayProducts.map((product, idx) => {
                         const primaryVariant = product.variants?.[0];
-                        const primaryImage = product.images?.[0] || DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[0];
-                        const hoverImage = product.images?.[1] || DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[1];
+                        const primaryImage =
+                            product.images?.[0] ||
+                            (product.isPreview ? DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[0] : heroBannerImg);
+                        const hoverImage =
+                            product.images?.[1] ||
+                            (product.isPreview ? DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[1] : null);
                         const isWishlisted = wishlistIds.has(String(product._id));
                         const tags = product.tags || [product.fragranceFamily, product.gender, primaryVariant?.size].filter(Boolean);
 
@@ -813,9 +932,11 @@ export default function HomePage() {
                         className="lg:col-span-6 overflow-hidden rounded-sm border border-champagne-gold/30"
                     >
                         <img
-                            src={DUMMY_IMAGES.discovery}
-                            alt="Aurelia Discovery Set gift box"
+                            src={discoveryContent?.image || DUMMY_IMAGES.discovery}
+                            alt={discoveryContent?.title || "Aurelia Discovery Set gift box"}
                             onError={(e) => {
+                                if (e.currentTarget.dataset.fallbackApplied) return;
+                                e.currentTarget.dataset.fallbackApplied = "true";
                                 e.currentTarget.src = atelierCraftImg;
                             }}
                             className="w-full h-full object-cover aspect-[4/3]"
@@ -833,10 +954,11 @@ export default function HomePage() {
                             Experience Before You Commit
                         </span>
                         <h2 className="font-headline text-3xl sm:text-4xl lg:text-[44px] font-semibold leading-tight">
-                            Try before you commit
+                            {discoveryContent?.title || "Try before you commit"}
                         </h2>
                         <p className="text-sm sm:text-base text-on-secondary/85 max-w-lg leading-relaxed">
-                            Explore signature Aurelia Eau de Parfum blends from the comfort of home. Each discovery box includes a ₹299 voucher toward your next full-size bottle.
+                            {discoveryContent?.description ||
+                                "Explore signature Aurelia Eau de Parfum blends from the comfort of home. Each discovery box includes a ₹299 voucher toward your next full-size bottle."}
                         </p>
 
                         <div className="w-full bg-charcoal/40 border border-champagne-gold/40 rounded-sm p-5 flex items-center justify-between gap-4">
@@ -849,18 +971,18 @@ export default function HomePage() {
                                 </p>
                             </div>
                             <Link
-                                to="/shop"
+                                to={discoveryContent?.primaryCtaLink || "/product/atelier-discovery-set"}
                                 className="px-4 py-2.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] shrink-0 transition-colors"
                             >
-                                Explore Set
+                                {discoveryContent?.primaryCtaText || "Explore Set"}
                             </Link>
                         </div>
 
                         <Link
-                            to="/shop"
+                            to={discoveryContent?.secondaryCtaLink || "/shop?category=gift-sets"}
                             className="mt-1 inline-flex items-center gap-2 px-7 py-3.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
                         >
-                            <span>Shop Gift Sets</span>
+                            <span>{discoveryContent?.secondaryCtaText || "Shop Gift Sets"}</span>
                             <ArrowRight className="w-4 h-4" />
                         </Link>
                     </motion.div>
