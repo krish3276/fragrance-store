@@ -31,6 +31,8 @@ import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
 import AdminCategoryFormPage from "./pages/admin/AdminCategoryFormPage";
 import AdminCollectionsPage from "./pages/admin/AdminCollectionsPage";
 import AdminCollectionFormPage from "./pages/admin/AdminCollectionFormPage";
+import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
+import AdminCouponFormPage from "./pages/admin/AdminCouponFormPage";
 import AdminSectionPlaceholder from "./pages/admin/AdminSectionPlaceholder";
 
 function StorefrontRoute({ children }) {
@@ -230,6 +232,26 @@ export default function App() {
                                     </AdminRoute>
                                 }
                             />
+                            <Route
+                                path="/admin/coupons/new"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCouponFormPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
+                                path="/admin/coupons/:couponId/edit"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCouponFormPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
                             {ADMIN_NAV_ITEMS.map((item) => (
                                 <Route
                                     key={item.path}
@@ -247,6 +269,8 @@ export default function App() {
                                                     <AdminCategoriesPage />
                                                 ) : item.path === "/admin/collections" ? (
                                                     <AdminCollectionsPage />
+                                                ) : item.path === "/admin/coupons" ? (
+                                                    <AdminCouponsPage />
                                                 ) : (
                                                     <AdminSectionPlaceholder
                                                         title={item.label}

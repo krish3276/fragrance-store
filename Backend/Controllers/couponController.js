@@ -69,8 +69,14 @@ const validateCoupon = async (req, res, next) => {
         }
 
         if (subtotal < coupon.minimumOrderAmount) {
+            const minRupees = coupon.minimumOrderAmount / 100;
+            const formattedMin = new Intl.NumberFormat("en-IN", {
+                style: "currency",
+                currency: "INR",
+                maximumFractionDigits: minRupees % 1 === 0 ? 0 : 2
+            }).format(minRupees);
             throw new AppError(
-                `Minimum order amount of ${coupon.minimumOrderAmount} paise is required for this coupon`,
+                `Minimum order amount of ${formattedMin} is required for this coupon`,
                 400,
                 "COUPON_MIN_ORDER_NOT_MET"
             );
