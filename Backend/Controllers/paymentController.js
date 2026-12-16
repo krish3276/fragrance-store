@@ -16,6 +16,7 @@ const {
 } = require("../services/paymentService");
 const { applyOrderRefundResponse } = require("../services/refundService");
 const { nudgeWebhookWorker } = require("../workers/backgroundWorkers");
+const { sendOrderConfirmationEmail } = require("../services/emailService");
 
 const STALE_ORDER_CREATION_MS = 30 * 1000;
 const WEBHOOK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -278,6 +279,8 @@ const verifyRazorpayPayment = async (req, res, next) => {
             signature: razorpay_signature,
             isWebhook: false
         });
+
+        void sendOrderConfirmationEmail({ order: finalOrder });
 
         return sendSuccess(res, {
             statusCode: 200,

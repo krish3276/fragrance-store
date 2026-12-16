@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const User = require("../Models/user");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
+const { sendWelcomeEmail } = require("../services/emailService");
 
 const signAuthToken = (user) =>
     jwt.sign(
@@ -62,6 +63,7 @@ const signup = async (req, res, next) => {
         });
 
         const token = signAuthToken(newUser);
+        void sendWelcomeEmail(newUser);
 
         return sendSuccess(res, {
             statusCode: 201,

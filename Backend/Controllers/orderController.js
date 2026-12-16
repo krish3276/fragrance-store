@@ -13,6 +13,7 @@ const { runInTransaction } = require("../utils/transaction");
 const { calculateCouponDiscount } = require("../utils/coupon");
 const { restoreOrderReservations, cancelOrderTransaction } = require("../services/refundService");
 const { selectivelyClearCart } = require("../services/paymentService");
+const { sendOrderConfirmationEmail, sendOrderStatusEmail } = require("../services/emailService");
 
 const MAX_CHECKOUT_ATTEMPTS = 3;
 const PAYMENT_WINDOW_MS = 15 * 60 * 1000;
@@ -405,6 +406,10 @@ const checkout = async (req, res, next) => {
                     return newOrder;
                 });
 
+                if (createdOrder.paymentMethod === "COD" || createdOrder.totalAmount === 0) {
+                    void sendOrderConfirmationEmail({ order: createdOrder });
+                }
+
                 return sendSuccess(res, {
                     statusCode: 201,
                     message: "Order placed successfully",
@@ -508,6 +513,8 @@ const cancelMyOrder = async (req, res, next) => {
             allowedStatuses: ["Pending", "Confirmed"],
             reason: req.body?.reason || "Cancelled by customer"
         });
+
+        void sendOrderStatusEmail({ order: updatedOrder });
 
         return sendSuccess(res, {
             statusCode: 200,
@@ -640,6 +647,8 @@ const adminUpdateOrderStatus = async (req, res, next) => {
                 reason: reason || "Cancelled by administrator"
             });
 
+            void sendOrderStatusEmail({ order: cancelled });
+
             return sendSuccess(res, {
                 statusCode: 200,
                 message: "Order cancelled successfully",
@@ -697,6 +706,10 @@ const adminUpdateOrderStatus = async (req, res, next) => {
 
         if (!updatedOrder) {
             throw new AppError("Order state changed concurrently. Please retry.", 409, "CONCURRENT_ORDER_UPDATE");
+        }
+
+        if (orderStatus !== undefined) {
+            void sendOrderStatusEmail({ order: updatedOrder });
         }
 
         return sendSuccess(res, {

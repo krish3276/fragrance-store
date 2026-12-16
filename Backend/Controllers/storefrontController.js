@@ -8,6 +8,7 @@ const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
 const { parsePagination, buildMeta } = require("../utils/pagination");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
+const { sendContactAckEmail } = require("../services/emailService");
 
 const CONTACT_STATUS_MAP = {
     new: "New",
@@ -302,6 +303,12 @@ const submitContact = async (req, res, next) => {
             email: normalizedEmail,
             subject: String(subject).trim(),
             message: String(message).trim()
+        });
+
+        void sendContactAckEmail({
+            name: String(name).trim(),
+            email: normalizedEmail,
+            subject: String(subject).trim()
         });
 
         return sendSuccess(res, {
