@@ -530,6 +530,12 @@ const adminListOrders = async (req, res, next) => {
         if (req.query.orderStatus) filter.orderStatus = req.query.orderStatus;
         if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
         if (req.query.paymentMethod) filter.paymentMethod = req.query.paymentMethod;
+        if (req.query.userId) {
+            if (!mongoose.Types.ObjectId.isValid(req.query.userId)) {
+                throw new AppError("Invalid userId filter", 400, "INVALID_ID");
+            }
+            filter.user = req.query.userId;
+        }
         if (req.query.search) {
             const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
             filter.$or = [

@@ -36,6 +36,9 @@ import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
 import AdminCouponFormPage from "./pages/admin/AdminCouponFormPage";
 import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
 import AdminContentPage from "./pages/admin/AdminContentPage";
+import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
+import AdminCustomerDetailPage from "./pages/admin/AdminCustomerDetailPage";
+import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
 import AdminSectionPlaceholder from "./pages/admin/AdminSectionPlaceholder";
 
 function StorefrontRoute({ children }) {
@@ -260,6 +263,16 @@ export default function App() {
                                 }
                             />
                             <Route
+                                path="/admin/customers/:customerId"
+                                element={
+                                    <AdminRoute>
+                                        <AdminLayout>
+                                            <AdminCustomerDetailPage />
+                                        </AdminLayout>
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
                                 path="/admin/coupons/new"
                                 element={
                                     <AdminRoute>
@@ -292,12 +305,16 @@ export default function App() {
                                                     <AdminProductsPage />
                                                 ) : item.path === "/admin/orders" ? (
                                                     <AdminOrdersPage />
+                                                ) : item.path === "/admin/customers" ? (
+                                                    <AdminCustomersPage />
                                                 ) : item.path === "/admin/categories" ? (
                                                     <AdminCategoriesPage />
                                                 ) : item.path === "/admin/collections" ? (
                                                     <AdminCollectionsPage />
                                                 ) : item.path === "/admin/coupons" ? (
                                                     <AdminCouponsPage />
+                                                ) : item.path === "/admin/reviews" ? (
+                                                    <AdminReviewsPage />
                                                 ) : item.path === "/admin/settings" ? (
                                                     <AdminSettingsPage />
                                                 ) : item.path === "/admin/content" ? (
