@@ -31,14 +31,14 @@ import PriceDisplay from "../components/PriceDisplay";
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
 
 const DUMMY_IMAGES = {
-    offer1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR1m3xxudZ4Il-vHFTCKFcOC1tY3SbHc682Zyz7oTw6PA&s=10",
+    offer1: "https://m.media-amazon.com/images/I/91nCraJ+cUL.jpg",
     offer2: discoverySetImg,
-    cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQwjQEig7X04OtZTY1HE9Poj-w-lprfM11KVEcxYlrvg&s=10",
+    cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRuvfNMsiekyzaIdY6wQ6yQf1xTB3AS0om_Z0Z4mVK8mD-S9gmHxwPEfKk3&s=10",
     cat2: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
-    cat3: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSu_Kqts46ZqhJdRlskDSWPv_XjzydeSdT8MQnDlFnXCw&s=10",
+    cat3: "https://luxaro.co.uk/cdn/shop/files/citrusy-fresh-style-designer-inspired-perfumes-luxaro-orange-lemon-elemi.jpg?v=1769199229&width=1024",
     cat4: "https://assets.myntassets.com/w_412,q_50,,dpr_3,fl_progressive,f_webp/assets/images/2026/OCTOBER/29/f34d55eceb2142e7a2bd59a18feda378.jpg",
-    cat5: "https://encrypted-tbn2.gstatic.com/shopping?q=tbn:ANd9GcRP4ygBgoiJUBT8GpToTHK_e_JItSp-47LBxUf7_CufSWO2uPhIik1XSBJA7uQkxRu-n9dQz8XLC2FGnvfid6ef1qLi5g6uXk9_GoPZx44-RIVux5kPRReo",
-    cat6: "https://m.media-amazon.com/images/I/610TaDa6EOL._AC_UF350,350_QL80_.jpg",
+    cat5: "blob:https://gemini.google.com/8dc444e8-8efc-4105-89dc-cc4941e2f65f",
+    cat6: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTypaSwN9ikxPALDJJTGNnAuBmQkvzab585n_3WjGfaCg&s=10",
     discovery: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
     boutique: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQnLhWvnXNX9ExN7gF3FOnUELD3uU_DslB3xrkQ02z-Ew&s=10",
     rev1: "https://plus.unsplash.com/premium_photo-1679106770086-f4355693be1b?w=600&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
