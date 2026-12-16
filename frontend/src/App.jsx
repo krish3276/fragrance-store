@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
@@ -10,6 +10,7 @@ import ShopPage from "./pages/ShopPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
 import WishlistPage from "./pages/WishlistPage";
 import AtelierPage from "./pages/AtelierPage";
+import ScentExchangePage from "./pages/ScentExchangePage";
 import ContactPage from "./pages/ContactPage";
 import NewsletterUnsubscribePage from "./pages/NewsletterUnsubscribePage";
 import CartPage from "./pages/CartPage";
@@ -60,7 +61,7 @@ function ScrollToTop() {
         }
     }, []);
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         if (hash) {
             const el = document.getElementById(hash.slice(1));
             if (el) {
@@ -68,7 +69,14 @@ function ScrollToTop() {
                 return;
             }
         }
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        const reset = () => {
+            document.documentElement.scrollTop = 0;
+            document.body.scrollTop = 0;
+            window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+        };
+        reset();
+        const rafId = window.requestAnimationFrame(reset);
+        return () => window.cancelAnimationFrame(rafId);
     }, [pathname, hash]);
 
     return null;
@@ -128,6 +136,14 @@ export default function App() {
                                 element={
                                     <StorefrontRoute>
                                         <AtelierPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/scent-exchange"
+                                element={
+                                    <StorefrontRoute>
+                                        <ScentExchangePage />
                                     </StorefrontRoute>
                                 }
                             />

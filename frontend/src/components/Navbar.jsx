@@ -280,9 +280,9 @@ export default function Navbar({ onOpenCart }) {
                         : "bg-[#FAF8F5]"
                 }`}
             >
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[74px] grid grid-cols-3 lg:grid-cols-12 items-center gap-4">
+                <div className="max-w-[1360px] mx-auto px-4 sm:px-6 h-[74px] grid grid-cols-3 lg:grid-cols-[1fr_auto_1fr] items-center gap-3 lg:gap-4">
                     {/* Left: 4 Luxury Navigation Items */}
-                    <div className="lg:col-span-5 flex items-center">
+                    <div className="flex items-center min-w-0">
                         <button
                             type="button"
                             onClick={() => setMobileOpen(true)}
@@ -292,7 +292,7 @@ export default function Navbar({ onOpenCart }) {
                             <Menu className="w-5 h-5" />
                         </button>
 
-                        <nav className="hidden lg:flex items-center gap-6" aria-label="Primary">
+                        <nav className="hidden lg:flex items-center gap-2.5 xl:gap-3.5" aria-label="Primary">
                             {[
                                 { key: "fragrances", label: "FRAGRANCES" },
                                 { key: "collections", label: "COLLECTIONS" },
@@ -306,7 +306,7 @@ export default function Navbar({ onOpenCart }) {
                                         aria-expanded={isOpen}
                                         onMouseEnter={() => setActiveMenu(item.key)}
                                         onClick={() => toggleDesktopMenu(item.key)}
-                                        className={`relative py-5 inline-flex items-center gap-1 font-label text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors whitespace-nowrap cursor-pointer ${
+                                        className={`relative py-5 inline-flex items-center gap-0.5 font-label text-[10px] xl:text-[10.5px] font-semibold uppercase tracking-[0.05em] xl:tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer ${
                                             isOpen
                                                 ? "text-[#9A7B3E] after:absolute after:left-0 after:right-0 after:bottom-3.5 after:h-[1.5px] after:bg-[#9A7B3E]"
                                                 : "text-[#171513] hover:text-[#9A7B3E]"
@@ -323,38 +323,39 @@ export default function Navbar({ onOpenCart }) {
                             })}
 
                             <Link
-                                to="/atelier"
+                                to="/scent-exchange"
                                 onMouseEnter={() => setActiveMenu(null)}
                                 onClick={closeAllMenus}
-                                className={`relative py-5 font-label text-[11px] font-semibold uppercase tracking-[0.16em] transition-colors whitespace-nowrap ${
-                                    location.pathname === "/atelier"
-                                        ? "text-[#9A7B3E]"
-                                        : "text-[#171513] hover:text-[#9A7B3E]"
+                                className={`relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-1 rounded-sm border font-label text-[10px] xl:text-[10.5px] font-semibold uppercase tracking-[0.05em] xl:tracking-[0.09em] transition-all whitespace-nowrap shrink-0 ${
+                                    location.pathname === "/scent-exchange"
+                                        ? "bg-[#171513] text-[#C9A968] border-[#9A7B3E]"
+                                        : "bg-[#9A7B3E]/12 text-[#7A5D24] border-[#9A7B3E]/45 hover:bg-[#171513] hover:text-[#C9A968] hover:border-[#9A7B3E]"
                                 }`}
                             >
-                                OUR ATELIER
+                                <Sparkles className="w-3 h-3 text-[#9A7B3E] shrink-0" />
+                                <span>SCENT EXCHANGE</span>
                             </Link>
                         </nav>
                     </div>
 
                     {/* Center Brand Lockup */}
-                    <div className="lg:col-span-2 flex justify-center">
+                    <div className="flex justify-center shrink-0">
                         <Link
                             to="/"
                             onClick={closeAllMenus}
                             className="inline-flex flex-col items-center group"
                         >
-                            <span className="font-display text-2xl sm:text-[30px] font-semibold tracking-[0.28em] text-[#171513] uppercase leading-none group-hover:text-[#9A7B3E] transition-colors">
+                            <span className="font-display text-xl sm:text-2xl xl:text-[28px] font-semibold tracking-[0.2em] xl:tracking-[0.26em] text-[#171513] uppercase leading-none group-hover:text-[#9A7B3E] transition-colors">
                                 AURELIA
                             </span>
-                            <span className="font-label text-[8px] tracking-[0.4em] text-[#171513]/70 uppercase mt-1">
+                            <span className="font-label text-[8px] tracking-[0.32em] xl:tracking-[0.38em] text-[#171513]/70 uppercase mt-1">
                                 MAISON DE PARFUM
                             </span>
                         </Link>
                     </div>
 
                     {/* Right Utility Icons */}
-                    <div className="lg:col-span-5 flex items-center justify-end gap-2 sm:gap-3.5">
+                    <div className="flex items-center justify-end gap-2 sm:gap-3.5 min-w-0">
                         <button
                             type="button"
                             onClick={() => {
@@ -870,13 +871,19 @@ export default function Navbar({ onOpenCart }) {
                                         )}
                                     </div>
 
-                                    {/* Direct Link: Our Atelier */}
+                                    {/* Highlighted Link: Scent Exchange */}
                                     <Link
-                                        to="/atelier"
+                                        to="/scent-exchange"
                                         onClick={closeAllMenus}
-                                        className="py-3.5 font-label text-xs font-semibold uppercase tracking-[0.16em] text-[#171513] hover:text-[#9A7B3E] border-b border-[#E8E2D7]"
+                                        className="my-2 px-3 py-3 rounded-sm border border-[#9A7B3E]/45 bg-[#9A7B3E]/12 font-label text-xs font-semibold uppercase tracking-[0.16em] text-[#7A5D24] hover:bg-[#171513] hover:text-[#C9A968] flex items-center justify-between transition-colors"
                                     >
-                                        Our Atelier
+                                        <span className="inline-flex items-center gap-2">
+                                            <Sparkles className="w-3.5 h-3.5 text-[#9A7B3E]" />
+                                            <span>Scent Exchange</span>
+                                        </span>
+                                        <span className="text-[9px] px-1.5 py-0.5 rounded-[2px] bg-[#171513] text-[#C9A968] tracking-wider">
+                                            SOON
+                                        </span>
                                     </Link>
                                 </nav>
                             </div>
