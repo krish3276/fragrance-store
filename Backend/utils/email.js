@@ -1,4 +1,51 @@
+const dns = require("dns").promises;
 const nodemailer = require("nodemailer");
+const AppError = require("./AppError");
+
+const EMAIL_FORMAT_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+/**
+ * Validates email syntax and checks that the domain has active MX records (rejects fake/non-existent domains).
+ */
+const validateEmailWithMx = async (email) => {
+    const normalized = String(email || "").trim().toLowerCase();
+    if (!EMAIL_FORMAT_REGEX.test(normalized)) {
+        throw new AppError("Please provide a valid email address", 400, "VALIDATION_ERROR");
+    }
+
+    const domain = normalized.split("@")[1];
+    let timerId;
+    try {
+        const mxRecords = await Promise.race([
+            dns.resolveMx(domain),
+            new Promise((_, reject) => {
+                timerId = setTimeout(() => reject(new Error("DNS_TIMEOUT")), 6000);
+            })
+        ]);
+        const hasValidMx =
+            Array.isArray(mxRecords) &&
+            mxRecords.some((rec) => rec && rec.exchange && rec.exchange.trim() !== "");
+
+        if (!hasValidMx) {
+            throw new AppError(
+                "Email domain does not exist or cannot receive emails",
+                400,
+                "INVALID_EMAIL_DOMAIN"
+            );
+        }
+    } catch (err) {
+        if (err instanceof AppError) throw err;
+        throw new AppError(
+            "Email domain does not exist or cannot receive emails",
+            400,
+            "INVALID_EMAIL_DOMAIN"
+        );
+    } finally {
+        if (timerId) clearTimeout(timerId);
+    }
+
+    return normalized;
+};
 
 let cachedTransporter = null;
 
@@ -47,4 +94,4 @@ const sendEmail = async ({ to, subject, text, html }) => {
     });
 };
 
-module.exports = { sendEmail };
+module.exports = { sendEmail, validateEmailWithMx };

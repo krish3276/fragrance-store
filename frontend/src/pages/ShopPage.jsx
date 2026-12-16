@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
+    Bell,
     ChevronLeft,
     ChevronRight,
     Heart,
@@ -17,6 +18,7 @@ import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import ShopFilterSidebar from "../components/ShopFilterSidebar";
 import PriceDisplay from "../components/PriceDisplay";
+import NotifyMeModal from "../components/NotifyMeModal";
 import heroBannerImg from "../assets/hero-banner.jpg";
 
 const SORT_OPTIONS = [
@@ -44,6 +46,7 @@ export default function ShopPage() {
     const [fetchError, setFetchError] = useState("");
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [addingId, setAddingId] = useState(null);
+    const [notifyTarget, setNotifyTarget] = useState(null);
     const [selectedVariantByProduct, setSelectedVariantByProduct] = useState({});
 
     // URL-driven filter state
@@ -669,28 +672,42 @@ export default function ShopPage() {
                                                             </div>
                                                         )}
 
-                                                        <button
-                                                            type="button"
-                                                            disabled={
-                                                                !activeVariant ||
-                                                                activeVariant.stock < 1 ||
-                                                                addingId === product._id
-                                                            }
-                                                            onClick={() =>
-                                                                handleAddToBag(product, activeVariant)
-                                                            }
-                                                            className="w-full py-2 px-3 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-45 font-label text-[11px] font-semibold uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                                        >
-                                                            <ShoppingBag className="w-3.5 h-3.5" />
-                                                            <span>
-                                                                {!activeVariant ||
-                                                                activeVariant.stock < 1
-                                                                    ? "Out of Stock"
-                                                                    : addingId === product._id
-                                                                      ? "Adding..."
-                                                                      : "Add to Bag"}
-                                                            </span>
-                                                        </button>
+                                                        {activeVariant && activeVariant.stock < 1 ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setNotifyTarget({
+                                                                        product,
+                                                                        variant: activeVariant
+                                                                    })
+                                                                }
+                                                                className="w-full py-2 px-3 rounded-sm border border-champagne-gold bg-surface-container-lowest text-on-surface hover:bg-charcoal hover:text-on-charcoal hover:border-charcoal font-label text-[11px] font-semibold uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                                            >
+                                                                <Bell className="w-3.5 h-3.5 text-primary-text" />
+                                                                <span>Notify Me</span>
+                                                            </button>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    !activeVariant ||
+                                                                    addingId === product._id
+                                                                }
+                                                                onClick={() =>
+                                                                    handleAddToBag(product, activeVariant)
+                                                                }
+                                                                className="w-full py-2 px-3 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-45 font-label text-[11px] font-semibold uppercase tracking-[0.12em] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                                            >
+                                                                <ShoppingBag className="w-3.5 h-3.5" />
+                                                                <span>
+                                                                    {!activeVariant
+                                                                        ? "Unavailable"
+                                                                        : addingId === product._id
+                                                                          ? "Adding..."
+                                                                          : "Add to Bag"}
+                                                                </span>
+                                                            </button>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </article>
@@ -808,6 +825,13 @@ export default function ShopPage() {
                     </aside>
                 </div>
             )}
+
+            <NotifyMeModal
+                open={Boolean(notifyTarget)}
+                product={notifyTarget?.product}
+                variant={notifyTarget?.variant}
+                onClose={() => setNotifyTarget(null)}
+            />
         </div>
     );
 }

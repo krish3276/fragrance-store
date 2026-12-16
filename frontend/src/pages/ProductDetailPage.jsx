@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import {
     BadgeCheck,
+    Bell,
     Check,
     Droplets,
     Heart,
@@ -20,6 +21,7 @@ import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import heroBannerImg from "../assets/hero-banner.jpg";
 import PriceDisplay from "../components/PriceDisplay";
+import NotifyMeModal from "../components/NotifyMeModal";
 
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
 
@@ -43,6 +45,7 @@ export default function ProductDetailPage() {
     const [selectedVariantId, setSelectedVariantId] = useState("");
     const [quantity, setQuantity] = useState(1);
     const [addingToBag, setAddingToBag] = useState(false);
+    const [notifyOpen, setNotifyOpen] = useState(false);
     const [bagFeedback, setBagFeedback] = useState("");
 
     // Review form state
@@ -451,47 +454,60 @@ export default function ProductDetailPage() {
                         </div>
                     )}
 
-                    {/* Quantity + Add to Bag + Wishlist */}
+                    {/* Quantity + Add to Bag (or Notify Me when out of stock) + Wishlist */}
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                        <div className="inline-flex items-center justify-between border border-outline-variant rounded-sm bg-surface-container-lowest px-2 py-1.5 sm:w-32">
-                            <button
-                                type="button"
-                                disabled={!activeVariant || quantity <= 1}
-                                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                                aria-label="Decrease quantity"
-                                className="p-2 text-on-surface-variant hover:text-on-surface disabled:opacity-40 cursor-pointer"
-                            >
-                                <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <span className="text-sm font-semibold tabular-nums">{quantity}</span>
-                            <button
-                                type="button"
-                                disabled={!activeVariant || quantity >= activeVariant.stock}
-                                onClick={() =>
-                                    setQuantity((q) => Math.min(activeVariant.stock, q + 1))
-                                }
-                                aria-label="Increase quantity"
-                                className="p-2 text-on-surface-variant hover:text-on-surface disabled:opacity-40 cursor-pointer"
-                            >
-                                <Plus className="w-3.5 h-3.5" />
-                            </button>
-                        </div>
+                        {activeVariant && activeVariant.stock > 0 && (
+                            <div className="inline-flex items-center justify-between border border-outline-variant rounded-sm bg-surface-container-lowest px-2 py-1.5 sm:w-32">
+                                <button
+                                    type="button"
+                                    disabled={!activeVariant || quantity <= 1}
+                                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                    aria-label="Decrease quantity"
+                                    className="p-2 text-on-surface-variant hover:text-on-surface disabled:opacity-40 cursor-pointer"
+                                >
+                                    <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <span className="text-sm font-semibold tabular-nums">{quantity}</span>
+                                <button
+                                    type="button"
+                                    disabled={!activeVariant || quantity >= activeVariant.stock}
+                                    onClick={() =>
+                                        setQuantity((q) => Math.min(activeVariant.stock, q + 1))
+                                    }
+                                    aria-label="Increase quantity"
+                                    className="p-2 text-on-surface-variant hover:text-on-surface disabled:opacity-40 cursor-pointer"
+                                >
+                                    <Plus className="w-3.5 h-3.5" />
+                                </button>
+                            </div>
+                        )}
 
-                        <button
-                            type="button"
-                            disabled={!activeVariant || activeVariant.stock < 1 || addingToBag}
-                            onClick={handleAddToBag}
-                            className="flex-1 py-3.5 px-6 rounded-sm bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                        >
-                            <ShoppingBag className="w-4 h-4" />
-                            <span>
-                                {!activeVariant || activeVariant.stock < 1
-                                    ? "Out of Stock"
-                                    : addingToBag
-                                      ? "Adding..."
-                                      : "Add to Bag"}
-                            </span>
-                        </button>
+                        {activeVariant && activeVariant.stock < 1 ? (
+                            <button
+                                type="button"
+                                onClick={() => setNotifyOpen(true)}
+                                className="flex-1 py-3.5 px-6 rounded-sm border border-champagne-gold bg-surface-container-lowest text-on-surface hover:bg-charcoal hover:text-on-charcoal hover:border-charcoal font-label text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                            >
+                                <Bell className="w-4 h-4 text-primary-text" />
+                                <span>Notify Me</span>
+                            </button>
+                        ) : (
+                            <button
+                                type="button"
+                                disabled={!activeVariant || addingToBag}
+                                onClick={handleAddToBag}
+                                className="flex-1 py-3.5 px-6 rounded-sm bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.16em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                            >
+                                <ShoppingBag className="w-4 h-4" />
+                                <span>
+                                    {!activeVariant
+                                        ? "Unavailable"
+                                        : addingToBag
+                                          ? "Adding..."
+                                          : "Add to Bag"}
+                                </span>
+                            </button>
+                        )}
 
                         <button
                             type="button"
@@ -806,6 +822,13 @@ export default function ProductDetailPage() {
                     </div>
                 </section>
             )}
+
+            <NotifyMeModal
+                open={notifyOpen}
+                product={product}
+                variant={activeVariant}
+                onClose={() => setNotifyOpen(false)}
+            />
         </div>
     );
 }

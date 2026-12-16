@@ -3,7 +3,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../Models/user");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
-const { sendEmail } = require("../utils/email");
+const { sendEmail, validateEmailWithMx } = require("../utils/email");
 
 const signAuthToken = (user) =>
     jwt.sign(
@@ -31,7 +31,7 @@ const signup = async (req, res, next) => {
             });
         }
 
-        const normalizedEmail = String(email).trim().toLowerCase();
+        const normalizedEmail = await validateEmailWithMx(email);
 
         if (String(password).length < 6) {
             return sendError(res, {
@@ -266,7 +266,7 @@ const forgotPassword = async (req, res, next) => {
             });
         }
 
-        const normalizedEmail = String(email).trim().toLowerCase();
+        const normalizedEmail = await validateEmailWithMx(email);
         const user = await User.findOne({ email: normalizedEmail, isActive: true });
 
         if (user) {

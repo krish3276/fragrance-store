@@ -5,6 +5,7 @@ import {
     ArrowRight,
     Award,
     BadgeCheck,
+    Bell,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
@@ -27,6 +28,7 @@ import heroBannerImg from "../assets/hero-banner.jpg";
 import atelierCraftImg from "../assets/atelier-craft.jpg";
 import discoverySetImg from "../assets/discovery-set.jpg";
 import PriceDisplay from "../components/PriceDisplay";
+import NotifyMeModal from "../components/NotifyMeModal";
 
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
 
@@ -178,6 +180,7 @@ export default function HomePage() {
     const [isBannerPaused, setIsBannerPaused] = useState(false);
     const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
     const [addingId, setAddingId] = useState(null);
+    const [notifyTarget, setNotifyTarget] = useState(null);
     const [newsletterEmail, setNewsletterEmail] = useState("");
     const [newsletterState, setNewsletterState] = useState({ loading: false, success: "", error: "" });
 
@@ -859,21 +862,37 @@ export default function HomePage() {
                                             </div>
                                         )}
 
-                                        <button
-                                            type="button"
-                                            disabled={!primaryVariant || primaryVariant.stock < 1 || addingId === product._id}
-                                            onClick={() => handleAddToBag(product)}
-                                            className="w-full py-2.5 px-4 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                                        >
-                                            <ShoppingBag className="w-3.5 h-3.5" />
-                                            <span>
-                                                {!primaryVariant || primaryVariant.stock < 1
-                                                    ? "Out of Stock"
-                                                    : addingId === product._id
-                                                        ? "Adding..."
-                                                        : "Add to Bag"}
-                                            </span>
-                                        </button>
+                                        {primaryVariant && primaryVariant.stock < 1 ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setNotifyTarget({
+                                                        product,
+                                                        variant: primaryVariant
+                                                    })
+                                                }
+                                                className="w-full py-2.5 px-4 rounded-sm border border-champagne-gold bg-surface-container-lowest text-on-surface hover:bg-charcoal hover:text-on-charcoal hover:border-charcoal font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                            >
+                                                <Bell className="w-3.5 h-3.5 text-primary-text" />
+                                                <span>Notify Me</span>
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                disabled={!primaryVariant || addingId === product._id}
+                                                onClick={() => handleAddToBag(product)}
+                                                className="w-full py-2.5 px-4 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                            >
+                                                <ShoppingBag className="w-3.5 h-3.5" />
+                                                <span>
+                                                    {!primaryVariant
+                                                        ? "Unavailable"
+                                                        : addingId === product._id
+                                                          ? "Adding..."
+                                                          : "Add to Bag"}
+                                                </span>
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             </motion.article>
@@ -1227,6 +1246,13 @@ export default function HomePage() {
                     )}
                 </motion.div>
             </section>
+
+            <NotifyMeModal
+                open={Boolean(notifyTarget)}
+                product={notifyTarget?.product}
+                variant={notifyTarget?.variant}
+                onClose={() => setNotifyTarget(null)}
+            />
         </div>
     );
 }

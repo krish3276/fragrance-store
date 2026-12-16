@@ -7,7 +7,7 @@ const NewsletterSubscriber = require("../Models/newsletterSubscriber");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
 const { parsePagination, buildMeta } = require("../utils/pagination");
-const { sendEmail } = require("../utils/email");
+const { sendEmail, validateEmailWithMx } = require("../utils/email");
 
 const CONTACT_STATUS_MAP = {
     new: "New",
@@ -295,9 +295,11 @@ const submitContact = async (req, res, next) => {
             throw new AppError("name, email, subject, and message are required", 400, "VALIDATION_ERROR");
         }
 
+        const normalizedEmail = await validateEmailWithMx(email);
+
         await ContactMessage.create({
             name: String(name).trim(),
-            email: String(email).trim().toLowerCase(),
+            email: normalizedEmail,
             subject: String(subject).trim(),
             message: String(message).trim()
         });
@@ -389,7 +391,7 @@ const subscribeNewsletter = async (req, res, next) => {
             throw new AppError("Valid email is required", 400, "VALIDATION_ERROR");
         }
 
-        const normalizedEmail = String(email).trim().toLowerCase();
+        const normalizedEmail = await validateEmailWithMx(email);
         const rawToken = crypto.randomBytes(32).toString("hex");
         const unsubscribeTokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
 

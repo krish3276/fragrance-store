@@ -4,8 +4,10 @@ const Product = require("../Models/product");
 const Category = require("../Models/category");
 const Collection = require("../Models/collection");
 const Review = require("../Models/review");
+const StockAlert = require("../Models/stockAlert");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
+const { sendEmail, validateEmailWithMx } = require("../utils/email");
 const { parsePagination, buildMeta, resolveSort, escapeRegex } = require("../utils/pagination");
 
 const PRODUCT_SORT_MAP = {
@@ -515,6 +517,38 @@ const updateVariantStock = async (req, res, next) => {
             throw new AppError("Product or variant not found", 404, "NOT_FOUND");
         }
 
+        if (stock > 0) {
+            const pendingAlerts = await StockAlert.find({
+                product: product._id,
+                variantId,
+                status: "pending"
+            });
+
+            if (pendingAlerts.length > 0) {
+                const updatedVariant = product.variants.id(variantId);
+                const sizeLabel = updatedVariant?.size ? ` (${updatedVariant.size})` : "";
+                const clientBase = (process.env.CLIENT_URL || "http://localhost:5173").split(",")[0].trim();
+                const productUrl = `${clientBase}/product/${product.slug}`;
+
+                await Promise.allSettled(
+                    pendingAlerts.map(async (alert) => {
+                        try {
+                            await sendEmail({
+                                to: alert.email,
+                                subject: `${product.name}${sizeLabel} is back in stock — Aurelia`,
+                                text: `Good news! ${product.name}${sizeLabel} is now back in stock. Shop it here: ${productUrl}`
+                            });
+                            alert.status = "notified";
+                            alert.notifiedAt = new Date();
+                            await alert.save();
+                        } catch (emailErr) {
+                            console.error("Failed to send restock alert email:", emailErr.message);
+                        }
+                    })
+                );
+            }
+        }
+
         return sendSuccess(res, {
             statusCode: 200,
             message: "Variant stock updated successfully",
@@ -609,6 +643,51 @@ const getUploadSignature = async (req, res, next) => {
     }
 };
 
+/**
+ * POST /api/products/:productId/notify
+ * Registers an email alert when a specific out-of-stock variant is restocked.
+ */
+const subscribeStockAlert = async (req, res, next) => {
+    try {
+        const { productId } = req.params;
+        const { variantId, email } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(productId) || !mongoose.Types.ObjectId.isValid(variantId)) {
+            throw new AppError("Invalid productId or variantId", 400, "INVALID_ID");
+        }
+
+        const normalizedEmail = await validateEmailWithMx(email);
+
+        const product = await Product.findOne({ _id: productId, isActive: true });
+        if (!product) {
+            throw new AppError("Product not found", 404, "NOT_FOUND");
+        }
+
+        const variant = product.variants.id(variantId);
+        if (!variant) {
+            throw new AppError("Variant not found", 404, "NOT_FOUND");
+        }
+
+        if (variant.stock > 0) {
+            throw new AppError("This fragrance variant is currently in stock", 400, "ALREADY_IN_STOCK");
+        }
+
+        const alert = await StockAlert.findOneAndUpdate(
+            { product: product._id, variantId: variant._id, email: normalizedEmail },
+            { $set: { status: "pending", notifiedAt: null } },
+            { upsert: true, returnDocument: "after", runValidators: true }
+        );
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: `We'll notify ${normalizedEmail} when ${product.name} (${variant.size}) is back in stock.`,
+            data: { alert }
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 module.exports = {
     listProducts,
     getProductBySlug,
@@ -618,5 +697,6 @@ module.exports = {
     updateProduct,
     updateVariantStock,
     deleteProduct,
-    getUploadSignature
+    getUploadSignature,
+    subscribeStockAlert
 };
