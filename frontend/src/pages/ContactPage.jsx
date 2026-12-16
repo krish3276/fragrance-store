@@ -7,6 +7,7 @@ export default function ContactPage() {
     const [searchParams] = useSearchParams();
     const isBespokeGifting = searchParams.get("topic") === "bespoke-gifting";
     const [settings, setSettings] = useState(null);
+    const [settingsLoading, setSettingsLoading] = useState(true);
     const [form, setForm] = useState({
         name: "",
         email: "",
@@ -28,7 +29,8 @@ export default function ContactPage() {
     useEffect(() => {
         API.get("/settings")
             .then((res) => setSettings(res.data?.data?.settings || null))
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => setSettingsLoading(false));
     }, []);
 
     const handleSubmit = async (e) => {
@@ -85,27 +87,39 @@ export default function ContactPage() {
                             <Mail className="w-4 h-4 text-primary-text mt-1 shrink-0" />
                             <div>
                                 <p className="font-semibold text-on-surface">Email</p>
-                                <p className="text-xs text-on-surface-variant">
-                                    {settings?.supportEmail || "concierge@aurelia.in"}
-                                </p>
+                                {settingsLoading ? (
+                                    <div className="h-3.5 w-40 bg-surface-container-low rounded-sm animate-pulse mt-1" />
+                                ) : (
+                                    <p className="text-xs text-on-surface-variant">
+                                        {settings?.supportEmail || "concierge@aurelia.in"}
+                                    </p>
+                                )}
                             </div>
                         </div>
                         <div className="flex items-start gap-3">
                             <Phone className="w-4 h-4 text-primary-text mt-1 shrink-0" />
                             <div>
                                 <p className="font-semibold text-on-surface">Phone (Mon–Sat, 10am–7pm IST)</p>
-                                <p className="text-xs text-on-surface-variant">
-                                    {settings?.supportPhone || "+91 98201 00000"}
-                                </p>
+                                {settingsLoading ? (
+                                    <div className="h-3.5 w-32 bg-surface-container-low rounded-sm animate-pulse mt-1" />
+                                ) : (
+                                    <p className="text-xs text-on-surface-variant">
+                                        {settings?.supportPhone || "+91 98201 00000"}
+                                    </p>
+                                )}
                             </div>
                         </div>
                         <div className="flex items-start gap-3">
                             <MapPin className="w-4 h-4 text-primary-text mt-1 shrink-0" />
                             <div>
                                 <p className="font-semibold text-on-surface">Flagship Atelier</p>
-                                <p className="text-xs text-on-surface-variant">
-                                    {settings?.storeAddress || "Kala Ghoda, Fort, Mumbai, Maharashtra 400001"}
-                                </p>
+                                {settingsLoading ? (
+                                    <div className="h-3.5 w-52 bg-surface-container-low rounded-sm animate-pulse mt-1" />
+                                ) : (
+                                    <p className="text-xs text-on-surface-variant">
+                                        {settings?.storeAddress || "Kala Ghoda, Fort, Mumbai, Maharashtra 400001"}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     </div>

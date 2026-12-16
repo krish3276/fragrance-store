@@ -958,6 +958,19 @@ export default function HomePage() {
 
             {/* 8. DEEP EMERALD DISCOVERY & GIFT SETS (STITCH SECTION 7) */}
             <section id="discovery" className="bg-secondary text-on-secondary py-16 lg:py-24">
+                {contentLoading ? (
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center animate-pulse">
+                        <div className="lg:col-span-6 aspect-[4/3] rounded-sm bg-charcoal/40 border border-champagne-gold/20" />
+                        <div className="lg:col-span-6 flex flex-col gap-4">
+                            <div className="h-3 w-44 bg-charcoal/40 rounded-sm" />
+                            <div className="h-10 w-3/4 bg-charcoal/40 rounded-sm" />
+                            <div className="h-4 w-full max-w-lg bg-charcoal/40 rounded-sm" />
+                            <div className="h-4 w-2/3 max-w-lg bg-charcoal/40 rounded-sm" />
+                            <div className="h-20 w-full bg-charcoal/40 rounded-sm mt-2" />
+                            <div className="h-11 w-44 bg-charcoal/40 rounded-sm mt-1" />
+                        </div>
+                    </div>
+                ) : (
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
                     <motion.div
                         initial={{ opacity: 0, scale: 0.96 }}
@@ -1022,6 +1035,7 @@ export default function HomePage() {
                         </Link>
                     </motion.div>
                 </div>
+                )}
             </section>
 
             {/* 9. BRAND STORY (STITCH SECTION 8) */}
