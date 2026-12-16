@@ -35,7 +35,7 @@ const DUMMY_IMAGES = {
     offer2: discoverySetImg,
     cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRuvfNMsiekyzaIdY6wQ6yQf1xTB3AS0om_Z0Z4mVK8mD-S9gmHxwPEfKk3&s=10",
     cat2: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
-    cat3: "https://luxaro.co.uk/cdn/shop/files/citrusy-fresh-style-designer-inspired-perfumes-luxaro-orange-lemon-elemi.jpg?v=1769199229&width=1024",
+    cat3: "https://luxaro.co.uk/cdn/shop/files/citrusy-fresh-style-designer-inspired-perfumes-luxaro-orange-lemon-elemi.jpg?v=1769199229&width=1024mily",
     cat4: "https://assets.myntassets.com/w_412,q_50,,dpr_3,fl_progressive,f_webp/assets/images/2026/OCTOBER/29/f34d55eceb2142e7a2bd59a18feda378.jpg",
     cat5: "blob:https://gemini.google.com/8dc444e8-8efc-4105-89dc-cc4941e2f65f",
     cat6: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTypaSwN9ikxPALDJJTGNnAuBmQkvzab585n_3WjGfaCg&s=10",
@@ -168,6 +168,7 @@ export default function HomePage() {
     const heroContentOpacity = useTransform(scrollYProgress, [0, 0.8], [1, 0.25]);
 
     const [liveProducts, setLiveProducts] = useState([]);
+    const [productsLoading, setProductsLoading] = useState(true);
     const [liveCategories, setLiveCategories] = useState([]);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
     const [heroBanners, setHeroBanners] = useState([]);
@@ -203,6 +204,7 @@ export default function HomePage() {
             const fallbackProds =
                 allProdRes.status === "fulfilled" ? allProdRes.value.data?.data?.products || [] : [];
             setLiveProducts(featured.length > 0 ? featured : fallbackProds);
+            setProductsLoading(false);
 
             if (catRes.status === "fulfilled") {
                 setLiveCategories(catRes.value.data?.data?.categories || []);
@@ -380,82 +382,97 @@ export default function HomePage() {
                     className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 items-end gap-12"
                 >
                     <div className="lg:col-span-7 flex flex-col gap-5">
-                        <motion.div
-                            initial={{ opacity: 0, y: 16 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.7, ease: EASE_LUXURY }}
-                            className="inline-flex items-center gap-2 w-fit px-3.5 py-1.5 rounded-full border border-champagne-gold/45 bg-surface-container-lowest/80 backdrop-blur-md shadow-xs"
-                        >
-                            <Sparkles className="w-3.5 h-3.5 text-primary-text" />
-                            <span className="font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-text">
-                                Small-Batch Extrait de Parfum • India
-                            </span>
-                        </motion.div>
-
-                        <motion.h1
-                            key={`title-${activeBanner?._id || currentSlide}`}
-                            initial={{ opacity: 0, y: 24 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.85, delay: 0.12, ease: EASE_LUXURY }}
-                            className="font-display text-4xl sm:text-5xl lg:text-[64px] lg:leading-[1.08] font-semibold text-on-surface tracking-[-0.02em]"
-                        >
-                            {activeBanner?.title ? (
-                                activeBanner.title
-                            ) : (
-                                <>
-                                    Perfume is invisible{" "}
-                                    <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#8C6B23] via-champagne-gold to-[#705318] animate-gold-shimmer px-0.5">
-                                        signature
+                        {contentLoading ? (
+                            <div className="flex flex-col gap-4 max-w-xl animate-pulse">
+                                <div className="h-7 w-56 rounded-full bg-charcoal/10" />
+                                <div className="h-14 w-full rounded-sm bg-charcoal/10" />
+                                <div className="h-14 w-4/5 rounded-sm bg-charcoal/10" />
+                                <div className="h-5 w-3/4 rounded-sm bg-charcoal/10 mt-1" />
+                                <div className="flex gap-4 pt-2">
+                                    <div className="h-12 w-44 rounded-sm bg-charcoal/15" />
+                                    <div className="h-12 w-40 rounded-sm bg-charcoal/10" />
+                                </div>
+                            </div>
+                        ) : (
+                            <>
+                                <motion.div
+                                    initial={{ opacity: 0, y: 16 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.7, ease: EASE_LUXURY }}
+                                    className="inline-flex items-center gap-2 w-fit px-3.5 py-1.5 rounded-full border border-champagne-gold/45 bg-surface-container-lowest/80 backdrop-blur-md shadow-xs"
+                                >
+                                    <Sparkles className="w-3.5 h-3.5 text-primary-text" />
+                                    <span className="font-label text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-text">
+                                        Small-Batch Extrait de Parfum • India
                                     </span>
-                                    <br />
-                                    you leave behind...
-                                </>
-                            )}
-                        </motion.h1>
+                                </motion.div>
 
-                        <motion.p
-                            key={`sub-${activeBanner?._id || currentSlide}`}
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.85, delay: 0.24, ease: EASE_LUXURY }}
-                            className="font-body text-sm sm:text-base text-on-surface/80 max-w-lg leading-relaxed"
-                        >
-                            {activeBanner?.subtitle ||
-                                "Sunlit jasmine, Kashmiri saffron, and aged Indian woods blended in small batches for enduring 8+ hour sillage."}
-                        </motion.p>
+                                <motion.h1
+                                    key={`title-${activeBanner?._id || currentSlide}`}
+                                    initial={{ opacity: 0, y: 24 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.85, delay: 0.12, ease: EASE_LUXURY }}
+                                    className="font-display text-4xl sm:text-5xl lg:text-[64px] lg:leading-[1.08] font-semibold text-on-surface tracking-[-0.02em]"
+                                >
+                                    {activeBanner?.title ? (
+                                        activeBanner.title
+                                    ) : (
+                                        <>
+                                            Perfume is invisible{" "}
+                                            <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#8C6B23] via-champagne-gold to-[#705318] animate-gold-shimmer px-0.5">
+                                                signature
+                                            </span>
+                                            <br />
+                                            you leave behind...
+                                        </>
+                                    )}
+                                </motion.h1>
 
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.85, delay: 0.36, ease: EASE_LUXURY }}
-                            className="flex flex-wrap items-center gap-4 pt-2"
-                        >
-                            {/^https?:\/\//i.test(activeBanner?.ctaLink || "") ? (
-                                <a
-                                    href={activeBanner.ctaLink}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
+                                <motion.p
+                                    key={`sub-${activeBanner?._id || currentSlide}`}
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.85, delay: 0.24, ease: EASE_LUXURY }}
+                                    className="font-body text-sm sm:text-base text-on-surface/80 max-w-lg leading-relaxed"
                                 >
-                                    <span>{activeBanner?.ctaText || "Explore Fragrances"}</span>
-                                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                </a>
-                            ) : (
-                                <Link
-                                    to={activeBanner?.ctaLink || "/shop"}
-                                    className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
+                                    {activeBanner?.subtitle ||
+                                        "Sunlit jasmine, Kashmiri saffron, and aged Indian woods blended in small batches for enduring 8+ hour sillage."}
+                                </motion.p>
+
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.85, delay: 0.36, ease: EASE_LUXURY }}
+                                    className="flex flex-wrap items-center gap-4 pt-2"
                                 >
-                                    <span>{activeBanner?.ctaText || "Explore Fragrances"}</span>
-                                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                </Link>
-                            )}
-                            <Link
-                                to="/shop?fragranceFamily=Woody"
-                                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-sm border border-charcoal/40 bg-surface-container-lowest/70 text-on-surface hover:bg-charcoal hover:text-on-charcoal font-label text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-xs transition-all duration-200"
-                            >
-                                Shop Oud Reserve
-                            </Link>
-                        </motion.div>
+                                    {/^https?:\/\//i.test(activeBanner?.ctaLink || "") ? (
+                                        <a
+                                            href={activeBanner.ctaLink}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
+                                        >
+                                            <span>{activeBanner?.ctaText || "Explore Fragrances"}</span>
+                                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                                        </a>
+                                    ) : (
+                                        <Link
+                                            to={activeBanner?.ctaLink || "/shop"}
+                                            className="group inline-flex items-center gap-2.5 px-7 py-3.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary font-label text-xs font-semibold uppercase tracking-[0.16em] shadow-[0_12px_30px_-10px_rgba(27,27,27,0.35)] transition-all duration-200"
+                                        >
+                                            <span>{activeBanner?.ctaText || "Explore Fragrances"}</span>
+                                            <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                                        </Link>
+                                    )}
+                                    <Link
+                                        to="/shop?fragranceFamily=Woody"
+                                        className="inline-flex items-center gap-2 px-7 py-3.5 rounded-sm border border-charcoal/40 bg-surface-container-lowest/70 text-on-surface hover:bg-charcoal hover:text-on-charcoal font-label text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-xs transition-all duration-200"
+                                    >
+                                        Shop Oud Reserve
+                                    </Link>
+                                </motion.div>
+                            </>
+                        )}
                     </div>
                 </motion.div>
 
@@ -731,6 +748,23 @@ export default function HomePage() {
                     </Link>
                 </motion.div>
 
+                {productsLoading ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div
+                                key={i}
+                                className="bg-surface-container-lowest border border-outline-variant rounded-sm overflow-hidden animate-pulse"
+                            >
+                                <div className="aspect-[3/4] bg-surface-container-low" />
+                                <div className="p-4 space-y-2.5">
+                                    <div className="h-4 w-3/4 bg-surface-container-low rounded-sm" />
+                                    <div className="h-3 w-1/2 bg-surface-container-low rounded-sm" />
+                                    <div className="h-9 w-full bg-surface-container-low rounded-sm mt-2" />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
                     {displayProducts.map((product, idx) => {
                         const primaryVariant = product.variants?.[0];
@@ -846,6 +880,7 @@ export default function HomePage() {
                         );
                     })}
                 </div>
+                )}
             </section>
 
             {/* 6. SHOP BY SCENT FAMILY (6 SQUARE IMAGE TILES — STITCH SECTION 5) */}
