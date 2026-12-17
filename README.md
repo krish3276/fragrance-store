@@ -1,6 +1,6 @@
 # AURELIA — Maison de Parfum
 
-> **Project Status:** 🚧 **In Development** — Backend APIs complete; Frontend storefront & admin dashboard actively being built.
+> **Project Status:** 🚧 **In Development (Not Finished)** — Core storefront, admin console, and backend APIs are built; live payment gateway testing, shipment carrier integration, and upcoming features (Scent Exchange dynamic pricing) are still in progress.
 
 A single-brand, direct-to-customer luxury **Perfume E-Commerce Platform** tailored for **India** (INR `₹` pricing, Razorpay & Cash on Delivery), built with the **MERN Stack**.
 
@@ -41,15 +41,18 @@ To design and develop a secure, scalable, and production-ready single-brand perf
 ## Current Development Progress
 
 - **Backend (`Backend/`):**
-  - 17 Mongoose models (`User`, `Product`, `Category`, `Collection`, `Cart`, `Wishlist`, `Order`, `Review`, `Coupon`, `Counter`, `CouponUsage`, `PaymentAnomaly`, `WebhookEvent`, `SiteContent`, `StoreSettings`, `ContactMessage`, `NewsletterSubscriber`).
-  - All 13 API modules implemented per [API_DOCUMENTATION_V17.md](Backend/API_DOCUMENTATION_V17.md).
+  - 18 Mongoose models (`User`, `Product`, `Category`, `Collection`, `Cart`, `Wishlist`, `Order`, `Review`, `Coupon`, `Counter`, `CouponUsage`, `PaymentAnomaly`, `WebhookEvent`, `SiteContent`, `StoreSettings`, `ContactMessage`, `NewsletterSubscriber`, `StockAlert`).
+  - REST APIs for Auth, Products, Categories, Collections, Cart, Wishlist, Orders, Payments, Reviews, Coupons, Admin Dashboard/Users/Content/Settings, and Stock Alerts.
+  - Transactional email service (`Nodemailer` + DNS MX domain validation) for welcome, order confirmation, status/cancellation updates, password reset, restock alerts (`Notify Me`), contact acknowledgment, and newsletter.
   - Background workers for unpaid order expiry, durable webhook processing, and refund recovery.
 - **Frontend (`frontend/`):**
-  - ✅ Luxury **Sign In / Create Account** split-screen auth (`AuthPage.jsx`)
-  - ✅ **Mega-Menu Navbar** (`Fragrances`, `Collections`, `Gift Sets`, `Our Atelier`) & **Slide-Over Cart Drawer**
-  - ✅ Animated **Home Page** (sunlit parallax hero, bundle offers, categories, best sellers, scent families, atelier story, reviews, newsletter)
-  - ✅ **Collection / Catalog Page** with URL-synced filters, variant quick-select, and pagination
-  - 🚧 *Up Next:* Product Detail Page (notes pyramid & verified reviews), Checkout & Razorpay flow, Customer Orders/Account, and Admin Dashboard.
+  - ✅ **Auth & Account:** Split-screen Sign In / Sign Up, Forgot & Reset Password, Account profile & Indian address book.
+  - ✅ **Navigation & Discovery:** Mega-Menu Navbar (`Fragrances`, `Collections`, `Gift Sets`, `Scent Exchange`), Slide-Over Cart Drawer, Wishlist.
+  - ✅ **Home Page:** Dynamic multi-banner hero slider, announcement bar, live categories, Best Sellers, Scent Families, Discovery section, Scent Exchange teaser, and newsletter.
+  - ✅ **Shop & Product Details:** URL-synced multi-filter Shop page, Product Detail Page with variant selector, `Notify Me` restock alerts, and Verified Buyer Reviews.
+  - ✅ **Cart, Checkout & Orders:** Cart page, Checkout with India PIN auto-lookup, Coupon picker, COD & Razorpay UI, My Orders dashboard (`/orders`), and Order Details & Tracking (`/orders/:orderId`).
+  - ✅ **Admin Console (`/admin/*`):** Dashboard, Products & Variant Stock, Categories, Collections, Orders & Refunds, Customers, Coupons, Reviews, Store Settings, and Homepage Content manager.
+  - 🚧 *Pending / In Progress:* Live Razorpay gateway end-to-end verification, courier shipment tracking & PDF invoices, **Aurelia Scent Exchange** (dynamic pricing engine), and final production deployment.
 
 ---
 
