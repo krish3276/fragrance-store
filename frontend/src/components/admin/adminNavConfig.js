@@ -1,4 +1,5 @@
 import {
+    BarChart3,
     FileText,
     FolderTree,
     Layers,
@@ -17,6 +18,12 @@ export const ADMIN_NAV_ITEMS = [
         label: "Dashboard",
         subtitle: "Store performance, revenue, and operational overview",
         icon: LayoutDashboard
+    },
+    {
+        path: "/admin/analytics",
+        label: "Analytics",
+        subtitle: "Sales trends, hot products, top cities, and coupon reports",
+        icon: BarChart3
     },
     {
         path: "/admin/products",

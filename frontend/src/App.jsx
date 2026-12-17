@@ -25,6 +25,7 @@ import AdminLayout from "./components/admin/AdminLayout";
 import { ADMIN_NAV_ITEMS } from "./components/admin/adminNavConfig";
 import AdminLoginPage from "./pages/admin/AdminLoginPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
+import AdminAnalyticsPage from "./pages/admin/AdminAnalyticsPage";
 import AdminProductsPage from "./pages/admin/AdminProductsPage";
 import AdminProductCreatePage from "./pages/admin/AdminProductCreatePage";
 import AdminProductEditPage from "./pages/admin/AdminProductEditPage";
@@ -326,6 +327,8 @@ export default function App() {
                                             <AdminLayout>
                                                 {item.path === "/admin/dashboard" ? (
                                                     <AdminDashboardPage />
+                                                ) : item.path === "/admin/analytics" ? (
+                                                    <AdminAnalyticsPage />
                                                 ) : item.path === "/admin/products" ? (
                                                     <AdminProductsPage />
                                                 ) : item.path === "/admin/orders" ? (
