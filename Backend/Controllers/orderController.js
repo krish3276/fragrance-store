@@ -477,7 +477,11 @@ const getMyOrders = async (req, res, next) => {
  */
 const getMyOrderByNumber = async (req, res, next) => {
     try {
-        const order = await Order.findOne({ orderNumber: String(req.params.orderNumber).trim() });
+        const lookup = String(req.params.orderNumber || "").trim();
+        const query = mongoose.Types.ObjectId.isValid(lookup)
+            ? { $or: [{ orderNumber: lookup }, { _id: lookup }] }
+            : { orderNumber: lookup };
+        const order = await Order.findOne(query);
         if (!order) {
             throw new AppError("Order not found", 404, "NOT_FOUND");
         }

@@ -16,6 +16,7 @@ import NewsletterUnsubscribePage from "./pages/NewsletterUnsubscribePage";
 import CartPage from "./pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrdersPage from "./pages/OrdersPage";
+import OrderDetailPage from "./pages/OrderDetailPage";
 import AccountPage from "./pages/AccountPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -184,6 +185,14 @@ export default function App() {
                                 element={
                                     <StorefrontRoute>
                                         <OrdersPage />
+                                    </StorefrontRoute>
+                                }
+                            />
+                            <Route
+                                path="/orders/:orderId"
+                                element={
+                                    <StorefrontRoute>
+                                        <OrderDetailPage />
                                     </StorefrontRoute>
                                 }
                             />
