@@ -30,6 +30,15 @@ export default function Footer() {
                         <Link to="/shop?gender=Unisex" className="text-xs text-on-charcoal/80 hover:text-gold-on-dark transition-colors">
                             Unisex Editions
                         </Link>
+                        <Link
+                            to="/scent-exchange"
+                            className="inline-flex items-center gap-1.5 text-xs text-gold-on-dark hover:text-on-charcoal transition-colors pt-0.5"
+                        >
+                            <span>Scent Exchange</span>
+                            <span className="px-1.5 py-0.5 rounded-[2px] border border-champagne-gold/40 text-[8px] uppercase tracking-wider">
+                                Soon
+                            </span>
+                        </Link>
                     </div>
 
                     <div className="col-span-1 md:col-span-3 flex flex-col gap-2.5">

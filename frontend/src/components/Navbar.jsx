@@ -324,15 +324,17 @@ export default function Navbar({ onOpenCart }) {
 
                             <Link
                                 to="/scent-exchange"
+                                aria-current={location.pathname === "/scent-exchange" ? "page" : undefined}
                                 onMouseEnter={() => setActiveMenu(null)}
                                 onClick={closeAllMenus}
-                                className={`relative inline-flex items-center gap-1 px-2 xl:px-2.5 py-1 rounded-sm border font-label text-[10px] xl:text-[10.5px] font-semibold uppercase tracking-[0.05em] xl:tracking-[0.09em] transition-all whitespace-nowrap shrink-0 ${
+                                className={`group relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm border bg-[#171513] text-[#C9A968] font-label text-[10px] xl:text-[10.5px] font-semibold uppercase tracking-[0.06em] xl:tracking-[0.09em] transition-all whitespace-nowrap shrink-0 hover:bg-[#F2EEE4] hover:text-[#171513] hover:border-[#9A7B3E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C9A968] focus-visible:ring-offset-2 ${
                                     location.pathname === "/scent-exchange"
-                                        ? "bg-[#171513] text-[#C9A968] border-[#9A7B3E]"
-                                        : "bg-[#9A7B3E]/12 text-[#7A5D24] border-[#9A7B3E]/45 hover:bg-[#171513] hover:text-[#C9A968] hover:border-[#9A7B3E]"
+                                        ? "border-[#C9A968] shadow-[0_0_0_1px_rgba(201,169,104,0.35)]"
+                                        : "border-[#C9A968]/55"
                                 }`}
                             >
-                                <Sparkles className="w-3 h-3 text-[#9A7B3E] shrink-0" />
+                                {/* <span className="w-1.5 h-1.5 rounded-full bg-[#C9A968] group-hover:bg-[#9A7B3E] animate-pulse shrink-0" /> */}
+                                <Sparkles className="w-3 h-3 text-[#C9A968] group-hover:text-[#9A7B3E] shrink-0 transition-colors" />
                                 <span>SCENT EXCHANGE</span>
                             </Link>
                         </nav>
