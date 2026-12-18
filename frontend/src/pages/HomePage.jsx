@@ -478,7 +478,7 @@ export default function HomePage() {
                                         </Link>
                                     )}
                                     <Link
-                                        to="/shop?fragranceFamily=Woody"
+                                        to="/shop?collection=luxury-oud"
                                         className="inline-flex items-center gap-2 px-7 py-3.5 rounded-sm border border-charcoal/40 bg-surface-container-lowest/70 text-on-surface hover:bg-charcoal hover:text-on-charcoal font-label text-xs font-semibold uppercase tracking-[0.16em] backdrop-blur-xs transition-all duration-200"
                                     >
                                         Shop Oud Reserve
