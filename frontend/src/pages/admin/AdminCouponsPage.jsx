@@ -116,7 +116,7 @@ export default function AdminCouponsPage() {
             ? `${coupon.discountValue}%`
             : formatPaise(coupon.discountValue);
 
-    const now = Date.now();
+    const [now] = useState(() => Date.now());
 
     return (
         <div className="space-y-5">

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 
-export const GENDERS = ["Men", "Women", "Unisex"];
+const GENDERS = ["Men", "Women", "Unisex"];
 
-export const SCENT_FAMILIES = ["Woody", "Floral", "Oriental", "Fresh", "Musk", "Gourmand"];
+const SCENT_FAMILIES = ["Woody", "Floral", "Oriental", "Fresh", "Musk", "Gourmand"];
 
-export const PRICE_RANGES = [
+const PRICE_RANGES = [
     { label: "Under ₹1,000", min: "", max: "99900" },
     { label: "₹1,000 – ₹2,000", min: "100000", max: "200000" },
     { label: "₹2,000 – ₹3,500", min: "200000", max: "350000" },
