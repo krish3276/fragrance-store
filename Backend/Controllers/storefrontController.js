@@ -23,6 +23,7 @@ const DEFAULT_HOMEPAGE_CONTENT = {
     key: "homepage",
     announcementBar: { enabled: false, text: "", linkText: "", link: "" },
     heroBanners: [],
+    promotionalOffers: [],
     featuredSections: {},
     isActive: true
 };
@@ -78,13 +79,18 @@ const getPublicContent = async (req, res, next) => {
             .filter((b) => b.isActive !== false)
             .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
 
+        const activeOffers = (contentDoc.promotionalOffers || [])
+            .filter((o) => o.isActive !== false)
+            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+
         return sendSuccess(res, {
             statusCode: 200,
             message: "Site content fetched successfully",
             data: {
                 content: {
                     ...contentDoc,
-                    heroBanners: activeBanners
+                    heroBanners: activeBanners,
+                    promotionalOffers: activeOffers
                 }
             }
         });
@@ -159,6 +165,70 @@ const adminUpdateContent = async (req, res, next) => {
                     ctaLink: b.ctaLink !== undefined ? String(b.ctaLink).trim() : "",
                     displayOrder: Number.isFinite(orderVal) ? orderVal : idx,
                     isActive: b.isActive !== undefined ? Boolean(b.isActive) : true
+                };
+            });
+        }
+
+        if (req.body.promotionalOffers !== undefined) {
+            if (!Array.isArray(req.body.promotionalOffers)) {
+                throw new AppError("promotionalOffers must be an array", 400, "VALIDATION_ERROR");
+            }
+            update.promotionalOffers = req.body.promotionalOffers.map((o, idx) => {
+                if (!o || typeof o !== "object") {
+                    throw new AppError(
+                        `promotionalOffers[${idx}] must be an object`,
+                        400,
+                        "VALIDATION_ERROR"
+                    );
+                }
+                const eyebrow = o.eyebrow !== undefined ? String(o.eyebrow).trim() : "";
+                const title = o.title !== undefined ? String(o.title).trim() : "";
+                const description = o.description !== undefined ? String(o.description).trim() : "";
+                const image = o.image !== undefined ? String(o.image).trim() : "";
+                const mobileImage = o.mobileImage !== undefined ? String(o.mobileImage).trim() : "";
+                const ctaText = o.ctaText !== undefined ? String(o.ctaText).trim() : "";
+                const ctaLink = o.ctaLink !== undefined ? String(o.ctaLink).trim() : "";
+
+                if (!title) {
+                    throw new AppError(`promotionalOffers[${idx}].title is required`, 400, "VALIDATION_ERROR");
+                }
+                if (!description) {
+                    throw new AppError(`promotionalOffers[${idx}].description is required`, 400, "VALIDATION_ERROR");
+                }
+                if (!image) {
+                    throw new AppError(`promotionalOffers[${idx}].image is required`, 400, "VALIDATION_ERROR");
+                }
+                if (!ctaText) {
+                    throw new AppError(`promotionalOffers[${idx}].ctaText is required`, 400, "VALIDATION_ERROR");
+                }
+                if (!ctaLink) {
+                    throw new AppError(`promotionalOffers[${idx}].ctaLink is required`, 400, "VALIDATION_ERROR");
+                }
+
+                validateSafeLink(image, `promotionalOffers[${idx}].image`);
+                if (mobileImage) validateSafeLink(mobileImage, `promotionalOffers[${idx}].mobileImage`);
+                validateSafeLink(ctaLink, `promotionalOffers[${idx}].ctaLink`);
+
+                const orderVal = o.displayOrder !== undefined ? Number(o.displayOrder) : idx;
+                if (!Number.isInteger(orderVal) || orderVal < 0) {
+                    throw new AppError(
+                        `promotionalOffers[${idx}].displayOrder must be a non-negative integer`,
+                        400,
+                        "VALIDATION_ERROR"
+                    );
+                }
+
+                return {
+                    ...(o._id && mongoose.Types.ObjectId.isValid(o._id) ? { _id: o._id } : {}),
+                    eyebrow,
+                    title,
+                    description,
+                    image,
+                    mobileImage,
+                    ctaText,
+                    ctaLink,
+                    displayOrder: orderVal,
+                    isActive: o.isActive !== undefined ? Boolean(o.isActive) : true
                 };
             });
         }

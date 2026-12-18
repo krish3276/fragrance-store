@@ -5,6 +5,7 @@ import API from "../../api/api";
 import { useAuth } from "../../context/AuthContext";
 import AnnouncementBarEditor from "../../components/admin/AnnouncementBarEditor";
 import HeroBannerManager from "../../components/admin/HeroBannerManager";
+import PromotionalOffersManager from "../../components/admin/PromotionalOffersManager";
 import DiscoverySectionEditor from "../../components/admin/DiscoverySectionEditor";
 
 export default function AdminContentPage() {
@@ -19,6 +20,7 @@ export default function AdminContentPage() {
         link: ""
     });
     const [heroBanners, setHeroBanners] = useState([]);
+    const [promotionalOffers, setPromotionalOffers] = useState([]);
     const [featuredSections, setFeaturedSections] = useState({});
 
     const [loading, setLoading] = useState(true);
@@ -27,6 +29,7 @@ export default function AdminContentPage() {
     const [feedback, setFeedback] = useState({ type: "", text: "" });
     const [isDirty, setIsDirty] = useState(false);
     const [hasOpenBannerDraft, setHasOpenBannerDraft] = useState(false);
+    const [hasOpenOfferDraft, setHasOpenOfferDraft] = useState(false);
 
     const fetchContent = useCallback(async () => {
         setLoading(true);
@@ -46,6 +49,10 @@ export default function AdminContentPage() {
                     (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
                 );
                 setHeroBanners(sorted);
+                const sortedOffers = [...(c.promotionalOffers || [])].sort(
+                    (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
+                );
+                setPromotionalOffers(sortedOffers);
                 setFeaturedSections(c.featuredSections || {});
             }
             setIsDirty(false);
@@ -86,6 +93,13 @@ export default function AdminContentPage() {
             });
             return;
         }
+        if (hasOpenOfferDraft) {
+            setFeedback({
+                type: "error",
+                text: "You have an unapplied promotional offer draft open. Click 'Add to Offers List' (or 'Apply Offer Edit' / 'Cancel') in Promotional Offers before saving."
+            });
+            return;
+        }
 
         setSaving(true);
         setFeedback({ type: "", text: "" });
@@ -94,6 +108,7 @@ export default function AdminContentPage() {
                 isActive,
                 announcementBar,
                 heroBanners,
+                promotionalOffers,
                 featuredSections
             };
             const res = await API.put("/admin/content", payload);
@@ -103,6 +118,10 @@ export default function AdminContentPage() {
                     (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
                 );
                 setHeroBanners(sorted);
+                const sortedOffers = [...(saved.promotionalOffers || [])].sort(
+                    (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0)
+                );
+                setPromotionalOffers(sortedOffers);
                 setAnnouncementBar(saved.announcementBar || announcementBar);
                 setFeaturedSections(saved.featuredSections || {});
                 setIsActive(saved.isActive !== undefined ? Boolean(saved.isActive) : true);
@@ -205,6 +224,15 @@ export default function AdminContentPage() {
                 onChange={(nextBanners) => {
                     setIsDirty(true);
                     setHeroBanners(nextBanners);
+                }}
+            />
+
+            <PromotionalOffersManager
+                offers={promotionalOffers}
+                onDraftOpenChange={setHasOpenOfferDraft}
+                onChange={(nextOffers) => {
+                    setIsDirty(true);
+                    setPromotionalOffers(nextOffers);
                 }}
             />
 

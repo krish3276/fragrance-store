@@ -174,7 +174,9 @@ export default function HomePage() {
     const [liveCategories, setLiveCategories] = useState([]);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
     const [heroBanners, setHeroBanners] = useState([]);
+    const [promotionalOffers, setPromotionalOffers] = useState([]);
     const [discoveryContent, setDiscoveryContent] = useState(null);
+    const [discoveryProduct, setDiscoveryProduct] = useState(null);
     const [currentSlide, setCurrentSlide] = useState(0);
     const [contentLoading, setContentLoading] = useState(true);
     const [isBannerPaused, setIsBannerPaused] = useState(false);
@@ -199,8 +201,9 @@ export default function HomePage() {
             API.get("/products?isFeatured=true&limit=4"),
             API.get("/products?limit=4"),
             API.get("/categories"),
-            API.get("/content")
-        ]).then(([featuredRes, allProdRes, catRes, contentRes]) => {
+            API.get("/content"),
+            API.get("/products/atelier-discovery-set")
+        ]).then(([featuredRes, allProdRes, catRes, contentRes, discoveryProdRes]) => {
             if (!mounted) return;
             const featured =
                 featuredRes.status === "fulfilled" ? featuredRes.value.data?.data?.products || [] : [];
@@ -220,9 +223,16 @@ export default function HomePage() {
                     .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
                 setHeroBanners(banners);
                 setCurrentSlide(0);
+                const offers = (content?.promotionalOffers || [])
+                    .filter((o) => o && o.isActive !== false && o.title && o.image)
+                    .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+                setPromotionalOffers(offers);
                 if (content?.featuredSections?.discovery) {
                     setDiscoveryContent(content.featuredSections.discovery);
                 }
+            }
+            if (discoveryProdRes.status === "fulfilled") {
+                setDiscoveryProduct(discoveryProdRes.value.data?.data?.product || null);
             }
             setContentLoading(false);
         });
@@ -518,11 +528,10 @@ export default function HomePage() {
                                         onClick={() => setCurrentSlide(idx)}
                                         aria-label={`Go to slide ${idx + 1}`}
                                         aria-current={idx === currentSlide ? "true" : undefined}
-                                        className={`h-2 rounded-full transition-all cursor-pointer ${
-                                            idx === currentSlide
-                                                ? "w-6 bg-charcoal"
-                                                : "w-2 bg-charcoal/30 hover:bg-charcoal/55"
-                                        }`}
+                                        className={`h-2 rounded-full transition-all cursor-pointer ${idx === currentSlide
+                                            ? "w-6 bg-charcoal"
+                                            : "w-2 bg-charcoal/30 hover:bg-charcoal/55"
+                                            }`}
                                     />
                                 ))}
                             </div>
@@ -573,67 +582,97 @@ export default function HomePage() {
                 </div>
             </div>
 
-            {/* 3. CURATED BUNDLE OFFERS STRIP (STITCH SECTION 2) */}
-            <section id="offers" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {[
-                        {
-                            tag: "Curated Duo Offer",
-                            title: "Signature Duo Set at ₹1,999",
-                            desc: "Pair any two 50ml Eau de Parfums in a luxury keepsake box.",
-                            cta: "Explore Duo",
-                            to: "/shop",
-                            image: DUMMY_IMAGES.offer1
-                        },
-                        {
-                            tag: "Discovery Experience",
-                            title: "5 Luxury Vials at ₹499",
-                            desc: "Sample five signature Aurelia extraits with ₹299 off your next bottle.",
-                            cta: "Shop Discovery",
-                            to: "/shop",
-                            image: DUMMY_IMAGES.offer2
+            {/* 3. DYNAMIC PROMOTIONAL OFFERS STRIP */}
+            {contentLoading ? (
+                <section id="offers" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-pulse">
+                        {[0, 1].map((i) => (
+                            <div
+                                key={i}
+                                className="h-[220px] bg-surface-container-lowest border border-outline-variant rounded-sm"
+                            />
+                        ))}
+                    </div>
+                </section>
+            ) : promotionalOffers.length > 0 ? (
+                <section id="offers" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+                    <div
+                        className={
+                            promotionalOffers.length === 1
+                                ? "grid grid-cols-1 max-w-3xl mx-auto gap-6"
+                                : "grid grid-cols-1 md:grid-cols-2 gap-6"
                         }
-                    ].map((offer, idx) => (
-                        <motion.article
-                            key={offer.title}
-                            initial={{ opacity: 0, y: 24 }}
-                            whileInView={{ opacity: 1, y: 0 }}
-                            viewport={{ once: true, amount: 0.2 }}
-                            transition={{ duration: 0.65, delay: idx * 0.1, ease: EASE_LUXURY }}
-                            className="group bg-surface-container-lowest border border-outline-variant hover:border-champagne-gold rounded-sm overflow-hidden grid grid-cols-12 items-center transition-colors duration-200"
-                        >
-                            <div className="col-span-7 p-6 sm:p-8 flex flex-col items-start gap-2.5">
-                                <span className="font-label text-[10px] font-semibold uppercase tracking-[0.2em] text-primary-text">
-                                    {offer.tag}
-                                </span>
-                                <h2 className="font-headline text-2xl sm:text-[28px] leading-snug font-semibold text-on-surface tabular-nums">
-                                    {offer.title}
-                                </h2>
-                                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-                                    {offer.desc}
-                                </p>
-                                <Link
-                                    to={offer.to}
-                                    className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                    >
+                        {promotionalOffers.map((offer, idx) => {
+                            const ctaHref = offer.ctaLink || "/shop";
+                            const isExternal = /^https?:\/\//i.test(ctaHref);
+                            return (
+                                <motion.article
+                                    key={offer._id || `${offer.title}-${idx}`}
+                                    initial={{ opacity: 0, y: 24 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true, amount: 0.2 }}
+                                    transition={{ duration: 0.65, delay: idx * 0.1, ease: EASE_LUXURY }}
+                                    className="group bg-surface-container-lowest border border-outline-variant hover:border-champagne-gold rounded-sm overflow-hidden grid grid-cols-12 items-center transition-colors duration-200"
                                 >
-                                    <span>{offer.cta}</span>
-                                    <ArrowRight className="w-3.5 h-3.5" />
-                                </Link>
-                            </div>
-                            <div className="col-span-5 h-full min-h-[220px] overflow-hidden bg-charcoal">
-                                <img
-                                    src={offer.image}
-                                    alt={offer.title}
-                                    onError={(e) => {
-                                        e.currentTarget.src = atelierCraftImg;
-                                    }}
-                                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                                />
-                            </div>
-                        </motion.article>
-                    ))}
-                </div>
-            </section>
+                                    <div className="col-span-7 p-6 sm:p-8 flex flex-col items-start gap-2.5">
+                                        {offer.eyebrow && (
+                                            <span className="font-label text-[10px] font-semibold uppercase tracking-[0.2em] text-primary-text">
+                                                {offer.eyebrow}
+                                            </span>
+                                        )}
+                                        <h2 className="font-headline text-2xl sm:text-[28px] leading-snug font-semibold text-on-surface tabular-nums">
+                                            {offer.title}
+                                        </h2>
+                                        <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                                            {offer.description}
+                                        </p>
+                                        {isExternal ? (
+                                            <a
+                                                href={ctaHref}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                                            >
+                                                <span>{offer.ctaText || "Explore"}</span>
+                                                <ArrowRight className="w-3.5 h-3.5" />
+                                            </a>
+                                        ) : (
+                                            <Link
+                                                to={ctaHref}
+                                                className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                                            >
+                                                <span>{offer.ctaText || "Explore"}</span>
+                                                <ArrowRight className="w-3.5 h-3.5" />
+                                            </Link>
+                                        )}
+                                    </div>
+                                    <div className="col-span-5 h-full min-h-[220px] overflow-hidden bg-charcoal">
+                                        <picture className="block w-full h-full">
+                                            {offer.mobileImage && (
+                                                <source
+                                                    media="(max-width: 639px)"
+                                                    srcSet={offer.mobileImage}
+                                                />
+                                            )}
+                                            <img
+                                                src={offer.image}
+                                                alt={offer.title}
+                                                onError={(e) => {
+                                                    if (e.currentTarget.dataset.fallbackApplied) return;
+                                                    e.currentTarget.dataset.fallbackApplied = "true";
+                                                    e.currentTarget.src = atelierCraftImg;
+                                                }}
+                                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                            />
+                                        </picture>
+                                    </div>
+                                </motion.article>
+                            );
+                        })}
+                    </div>
+                </section>
+            ) : null}
 
             {/* 4. SHOP BY CATEGORY (6-CARD 4:3 IMAGE GRID — STITCH SECTION 3) */}
             <section id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 border-t border-outline-variant/60">
@@ -768,137 +807,137 @@ export default function HomePage() {
                         ))}
                     </div>
                 ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-                    {displayProducts.map((product, idx) => {
-                        const primaryVariant = product.variants?.[0];
-                        const primaryImage =
-                            product.images?.[0] ||
-                            (product.isPreview ? DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[0] : heroBannerImg);
-                        const hoverImage =
-                            product.images?.[1] ||
-                            (product.isPreview ? DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[1] : null);
-                        const isWishlisted = wishlistIds.has(String(product._id));
-                        const tags = product.tags || [product.fragranceFamily, product.gender, primaryVariant?.size].filter(Boolean);
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+                        {displayProducts.map((product, idx) => {
+                            const primaryVariant = product.variants?.[0];
+                            const primaryImage =
+                                product.images?.[0] ||
+                                (product.isPreview ? DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[0] : heroBannerImg);
+                            const hoverImage =
+                                product.images?.[1] ||
+                                (product.isPreview ? DUMMY_BESTSELLERS[idx % DUMMY_BESTSELLERS.length].images[1] : null);
+                            const isWishlisted = wishlistIds.has(String(product._id));
+                            const tags = product.tags || [product.fragranceFamily, product.gender, primaryVariant?.size].filter(Boolean);
 
-                        return (
-                            <motion.article
-                                key={product._id}
-                                initial={{ opacity: 0, y: 24 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true, amount: 0.15 }}
-                                transition={{ duration: 0.6, delay: idx * 0.08, ease: EASE_LUXURY }}
-                                className="group bg-surface-container-lowest border border-outline-variant hover:border-champagne-gold rounded-sm overflow-hidden flex flex-col justify-between transition-colors"
-                            >
-                                <div className="relative aspect-[3/4] bg-charcoal overflow-hidden">
-                                    <Link to={product.isPreview ? "/shop" : `/product/${product.slug}`} className="block w-full h-full">
-                                        <img
-                                            src={primaryImage}
-                                            alt={product.name}
-                                            onError={(e) => {
-                                                e.currentTarget.src = heroBannerImg;
-                                            }}
-                                            className="w-full h-full object-cover transition-opacity duration-500"
-                                        />
-                                        {hoverImage && (
+                            return (
+                                <motion.article
+                                    key={product._id}
+                                    initial={{ opacity: 0, y: 24 }}
+                                    whileInView={{ opacity: 1, y: 0 }}
+                                    viewport={{ once: true, amount: 0.15 }}
+                                    transition={{ duration: 0.6, delay: idx * 0.08, ease: EASE_LUXURY }}
+                                    className="group bg-surface-container-lowest border border-outline-variant hover:border-champagne-gold rounded-sm overflow-hidden flex flex-col justify-between transition-colors"
+                                >
+                                    <div className="relative aspect-[3/4] bg-charcoal overflow-hidden">
+                                        <Link to={product.isPreview ? "/shop" : `/product/${product.slug}`} className="block w-full h-full">
                                             <img
-                                                src={hoverImage}
-                                                alt={`${product.name} detail`}
-                                                className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                                                src={primaryImage}
+                                                alt={product.name}
+                                                onError={(e) => {
+                                                    e.currentTarget.src = heroBannerImg;
+                                                }}
+                                                className="w-full h-full object-cover transition-opacity duration-500"
                                             />
-                                        )}
-                                    </Link>
-
-                                    <span className="absolute top-3 left-3 px-2.5 py-1 rounded-sm bg-charcoal text-gold-on-dark font-label text-[10px] font-semibold uppercase tracking-[0.14em]">
-                                        {product.badge || (product.isFeatured ? "Best Seller" : product.gender)}
-                                    </span>
-
-                                    <button
-                                        type="button"
-                                        onClick={() => handleToggleWishlist(product)}
-                                        aria-label="Toggle wishlist"
-                                        className="absolute top-3 right-3 w-9 h-9 rounded-full bg-charcoal/70 backdrop-blur-md text-on-charcoal hover:text-gold-on-dark flex items-center justify-center transition-colors cursor-pointer"
-                                    >
-                                        <Heart className={`w-4 h-4 ${isWishlisted ? "fill-champagne-gold text-champagne-gold" : ""}`} />
-                                    </button>
-                                </div>
-
-                                <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
-                                    <div className="flex flex-col gap-2">
-                                        <div className="flex items-center gap-1 text-xs tabular-nums">
-                                            <Star className="w-3.5 h-3.5 fill-champagne-gold text-champagne-gold" />
-                                            <span className="font-medium text-on-surface">{product.rating || "4.8"}</span>
-                                            <span className="text-on-surface-variant">({product.reviewsCount || "120+"})</span>
-                                        </div>
-
-                                        <Link to={product.isPreview ? "/shop" : `/product/${product.slug}`}>
-                                            <h3 className="font-headline text-2xl font-semibold text-on-surface group-hover:text-primary-text transition-colors">
-                                                {product.name}
-                                            </h3>
+                                            {hoverImage && (
+                                                <img
+                                                    src={hoverImage}
+                                                    alt={`${product.name} detail`}
+                                                    className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                                                />
+                                            )}
                                         </Link>
 
-                                        <div className="flex flex-wrap gap-1.5">
-                                            {tags.slice(0, 3).map((tag) => (
-                                                <span
-                                                    key={tag}
-                                                    className="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-label text-[10px] uppercase tracking-wider text-on-surface-variant"
+                                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-sm bg-charcoal text-gold-on-dark font-label text-[10px] font-semibold uppercase tracking-[0.14em]">
+                                            {product.badge || (product.isFeatured ? "Best Seller" : product.gender)}
+                                        </span>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => handleToggleWishlist(product)}
+                                            aria-label="Toggle wishlist"
+                                            className="absolute top-3 right-3 w-9 h-9 rounded-full bg-charcoal/70 backdrop-blur-md text-on-charcoal hover:text-gold-on-dark flex items-center justify-center transition-colors cursor-pointer"
+                                        >
+                                            <Heart className={`w-4 h-4 ${isWishlisted ? "fill-champagne-gold text-champagne-gold" : ""}`} />
+                                        </button>
+                                    </div>
+
+                                    <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
+                                        <div className="flex flex-col gap-2">
+                                            <div className="flex items-center gap-1 text-xs tabular-nums">
+                                                <Star className="w-3.5 h-3.5 fill-champagne-gold text-champagne-gold" />
+                                                <span className="font-medium text-on-surface">{product.rating || "4.8"}</span>
+                                                <span className="text-on-surface-variant">({product.reviewsCount || "120+"})</span>
+                                            </div>
+
+                                            <Link to={product.isPreview ? "/shop" : `/product/${product.slug}`}>
+                                                <h3 className="font-headline text-2xl font-semibold text-on-surface group-hover:text-primary-text transition-colors">
+                                                    {product.name}
+                                                </h3>
+                                            </Link>
+
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {tags.slice(0, 3).map((tag) => (
+                                                    <span
+                                                        key={tag}
+                                                        className="px-2 py-0.5 rounded-sm bg-surface-container-low border border-outline-variant font-label text-[10px] uppercase tracking-wider text-on-surface-variant"
+                                                    >
+                                                        {tag}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-col gap-3 pt-2">
+                                            {primaryVariant && (
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <PriceDisplay
+                                                        price={primaryVariant.price}
+                                                        compareAtPrice={product.compareAtPrice}
+                                                        size="md"
+                                                    />
+                                                    <span className="font-label text-[10px] font-semibold uppercase text-primary-text">
+                                                        {primaryVariant.size}
+                                                    </span>
+                                                </div>
+                                            )}
+
+                                            {primaryVariant && primaryVariant.stock < 1 ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setNotifyTarget({
+                                                            product,
+                                                            variant: primaryVariant
+                                                        })
+                                                    }
+                                                    className="w-full py-2.5 px-4 rounded-sm border border-champagne-gold bg-surface-container-lowest text-on-surface hover:bg-charcoal hover:text-on-charcoal hover:border-charcoal font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
                                                 >
-                                                    {tag}
-                                                </span>
-                                            ))}
+                                                    <Bell className="w-3.5 h-3.5 text-primary-text" />
+                                                    <span>Notify Me</span>
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    disabled={!primaryVariant || addingId === product._id}
+                                                    onClick={() => handleAddToBag(product)}
+                                                    className="w-full py-2.5 px-4 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                                                >
+                                                    <ShoppingBag className="w-3.5 h-3.5" />
+                                                    <span>
+                                                        {!primaryVariant
+                                                            ? "Unavailable"
+                                                            : addingId === product._id
+                                                                ? "Adding..."
+                                                                : "Add to Bag"}
+                                                    </span>
+                                                </button>
+                                            )}
                                         </div>
                                     </div>
-
-                                    <div className="flex flex-col gap-3 pt-2">
-                                        {primaryVariant && (
-                                            <div className="flex items-center justify-between gap-2">
-                                                <PriceDisplay
-                                                    price={primaryVariant.price}
-                                                    compareAtPrice={product.compareAtPrice}
-                                                    size="md"
-                                                />
-                                                <span className="font-label text-[10px] font-semibold uppercase text-primary-text">
-                                                    {primaryVariant.size}
-                                                </span>
-                                            </div>
-                                        )}
-
-                                        {primaryVariant && primaryVariant.stock < 1 ? (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setNotifyTarget({
-                                                        product,
-                                                        variant: primaryVariant
-                                                    })
-                                                }
-                                                className="w-full py-2.5 px-4 rounded-sm border border-champagne-gold bg-surface-container-lowest text-on-surface hover:bg-charcoal hover:text-on-charcoal hover:border-charcoal font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                                            >
-                                                <Bell className="w-3.5 h-3.5 text-primary-text" />
-                                                <span>Notify Me</span>
-                                            </button>
-                                        ) : (
-                                            <button
-                                                type="button"
-                                                disabled={!primaryVariant || addingId === product._id}
-                                                onClick={() => handleAddToBag(product)}
-                                                className="w-full py-2.5 px-4 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.14em] flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                                            >
-                                                <ShoppingBag className="w-3.5 h-3.5" />
-                                                <span>
-                                                    {!primaryVariant
-                                                        ? "Unavailable"
-                                                        : addingId === product._id
-                                                          ? "Adding..."
-                                                          : "Add to Bag"}
-                                                </span>
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            </motion.article>
-                        );
-                    })}
-                </div>
+                                </motion.article>
+                            );
+                        })}
+                    </div>
                 )}
             </section>
 
@@ -990,70 +1029,75 @@ export default function HomePage() {
                         </div>
                     </div>
                 ) : (
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        whileInView={{ opacity: 1, scale: 1 }}
-                        viewport={{ once: true, amount: 0.25 }}
-                        transition={{ duration: 0.8, ease: EASE_LUXURY }}
-                        className="lg:col-span-6 overflow-hidden rounded-sm border border-champagne-gold/30"
-                    >
-                        <img
-                            src={discoveryContent?.image || DUMMY_IMAGES.discovery}
-                            alt={discoveryContent?.title || "Aurelia Discovery Set gift box"}
-                            onError={(e) => {
-                                if (e.currentTarget.dataset.fallbackApplied) return;
-                                e.currentTarget.dataset.fallbackApplied = "true";
-                                e.currentTarget.src = atelierCraftImg;
-                            }}
-                            className="w-full h-full object-cover aspect-[4/3]"
-                        />
-                    </motion.div>
-
-                    <motion.div
-                        initial={{ opacity: 0, x: 24 }}
-                        whileInView={{ opacity: 1, x: 0 }}
-                        viewport={{ once: true, amount: 0.25 }}
-                        transition={{ duration: 0.8, ease: EASE_LUXURY }}
-                        className="lg:col-span-6 flex flex-col items-start gap-5"
-                    >
-                        <span className="font-label text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-on-dark">
-                            Experience Before You Commit
-                        </span>
-                        <h2 className="font-headline text-3xl sm:text-4xl lg:text-[44px] font-semibold leading-tight">
-                            {discoveryContent?.title || "Try before you commit"}
-                        </h2>
-                        <p className="text-sm sm:text-base text-on-secondary/85 max-w-lg leading-relaxed">
-                            {discoveryContent?.description ||
-                                "Explore signature Aurelia Eau de Parfum blends from the comfort of home. Each discovery box includes a ₹299 voucher toward your next full-size bottle."}
-                        </p>
-
-                        <div className="w-full bg-charcoal/40 border border-champagne-gold/40 rounded-sm p-5 flex items-center justify-between gap-4">
-                            <div>
-                                <h3 className="font-headline text-xl sm:text-2xl font-semibold text-on-secondary">
-                                    Discovery Set (5 Luxury Vials)
-                                </h3>
-                                <p className="text-xs text-gold-on-dark tabular-nums mt-0.5">
-                                    5 × 20ml Eau de Parfum Sprays • ₹499
-                                </p>
-                            </div>
-                            <Link
-                                to={discoveryContent?.primaryCtaLink || "/product/atelier-discovery-set"}
-                                className="px-4 py-2.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] shrink-0 transition-colors"
-                            >
-                                {discoveryContent?.primaryCtaText || "Explore Set"}
-                            </Link>
-                        </div>
-
-                        <Link
-                            to={discoveryContent?.secondaryCtaLink || "/shop?category=gift-sets"}
-                            className="mt-1 inline-flex items-center gap-2 px-7 py-3.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.96 }}
+                            whileInView={{ opacity: 1, scale: 1 }}
+                            viewport={{ once: true, amount: 0.25 }}
+                            transition={{ duration: 0.8, ease: EASE_LUXURY }}
+                            className="lg:col-span-6 overflow-hidden rounded-sm border border-champagne-gold/30"
                         >
-                            <span>{discoveryContent?.secondaryCtaText || "Shop Gift Sets"}</span>
-                            <ArrowRight className="w-4 h-4" />
-                        </Link>
-                    </motion.div>
-                </div>
+                            <img
+                                src={discoveryContent?.image || DUMMY_IMAGES.discovery}
+                                alt={discoveryContent?.title || "Aurelia Discovery Set gift box"}
+                                onError={(e) => {
+                                    if (e.currentTarget.dataset.fallbackApplied) return;
+                                    e.currentTarget.dataset.fallbackApplied = "true";
+                                    e.currentTarget.src = atelierCraftImg;
+                                }}
+                                className="w-full h-full object-cover aspect-[4/3]"
+                            />
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, x: 24 }}
+                            whileInView={{ opacity: 1, x: 0 }}
+                            viewport={{ once: true, amount: 0.25 }}
+                            transition={{ duration: 0.8, ease: EASE_LUXURY }}
+                            className="lg:col-span-6 flex flex-col items-start gap-5"
+                        >
+                            <span className="font-label text-[11px] font-semibold uppercase tracking-[0.22em] text-gold-on-dark">
+                                {discoveryContent?.eyebrow || "Experience Before You Commit"}
+                            </span>
+                            <h2 className="font-headline text-3xl sm:text-4xl lg:text-[44px] font-semibold leading-tight">
+                                {discoveryContent?.title || "Try before you commit"}
+                            </h2>
+                            <p className="text-sm sm:text-base text-on-secondary/85 max-w-lg leading-relaxed">
+                                {discoveryContent?.description ||
+                                    "Explore signature Aurelia Eau de Parfum blends from the comfort of home. Each discovery box includes a ₹299 voucher toward your next full-size bottle."}
+                            </p>
+
+                            <div className="w-full bg-charcoal/40 border border-champagne-gold/40 rounded-sm p-5 flex items-center justify-between gap-4">
+                                <div>
+                                    <h3 className="font-headline text-xl sm:text-2xl font-semibold text-on-secondary">
+                                        {discoveryContent?.cardTitle ||
+                                            discoveryProduct?.name ||
+                                            "Discovery Set (5 Luxury Vials)"}
+                                    </h3>
+                                    <p className="text-xs text-gold-on-dark tabular-nums mt-0.5">
+                                        {discoveryContent?.cardSubtitle ||
+                                            (discoveryProduct?.variants?.[0]
+                                                ? `${discoveryProduct.variants[0].size} Eau de Parfum Sprays • ${formatPaise(discoveryProduct.variants[0].price)}`
+                                                : "5 × 2ml Eau de Parfum Sprays • ₹499")}
+                                    </p>
+                                </div>
+                                <Link
+                                    to={discoveryContent?.primaryCtaLink || "/product/atelier-discovery-set"}
+                                    className="px-4 py-2.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] shrink-0 transition-colors"
+                                >
+                                    {discoveryContent?.primaryCtaText || "Explore Set"}
+                                </Link>
+                            </div>
+
+                            <Link
+                                to={discoveryContent?.secondaryCtaLink || "/shop?category=gift-sets"}
+                                className="mt-1 inline-flex items-center gap-2 px-7 py-3.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
+                            >
+                                <span>{discoveryContent?.secondaryCtaText || "Shop Gift Sets"}</span>
+                                <ArrowRight className="w-4 h-4" />
+                            </Link>
+                        </motion.div>
+                    </div>
                 )}
             </section>
 

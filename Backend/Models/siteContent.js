@@ -29,6 +29,22 @@ const siteContentSchema = new mongoose.Schema(
             ],
             default: []
         },
+        promotionalOffers: {
+            type: [
+                {
+                    eyebrow: { type: String, trim: true, default: "" },
+                    title: { type: String, trim: true, required: true },
+                    description: { type: String, trim: true, required: true },
+                    image: { type: String, trim: true, required: true },
+                    mobileImage: { type: String, trim: true, default: "" },
+                    ctaText: { type: String, trim: true, required: true },
+                    ctaLink: { type: String, trim: true, required: true },
+                    displayOrder: { type: Number, default: 0 },
+                    isActive: { type: Boolean, default: true }
+                }
+            ],
+            default: []
+        },
         featuredSections: {
             type: mongoose.Schema.Types.Mixed,
             default: {}
