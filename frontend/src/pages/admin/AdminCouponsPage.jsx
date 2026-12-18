@@ -8,7 +8,8 @@ import {
     Plus,
     Power,
     RefreshCw,
-    RotateCcw
+    RotateCcw,
+    Trash2
 } from "lucide-react";
 import API, { formatPaise } from "../../api/api";
 import { useAuth } from "../../context/AuthContext";
@@ -27,6 +28,8 @@ export default function AdminCouponsPage() {
     const [feedback, setFeedback] = useState({ type: "", text: "" });
     const [toggleTarget, setToggleTarget] = useState(null);
     const [toggling, setToggling] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
 
     const fetchCoupons = useCallback(async () => {
         setLoading(true);
@@ -79,6 +82,32 @@ export default function AdminCouponsPage() {
             });
         } finally {
             setToggling(false);
+        }
+    };
+
+    const handleDeleteConfirm = async () => {
+        if (!deleteTarget || deleting) return;
+        setDeleting(true);
+        setFeedback({ type: "", text: "" });
+        try {
+            const wasUsed = (deleteTarget.usedCount ?? 0) > 0;
+            await API.delete(`/admin/coupons/${deleteTarget._id}`);
+            setFeedback({
+                type: "success",
+                text: wasUsed
+                    ? `Coupon "${deleteTarget.code}" was used in past orders, so it was deactivated to preserve history.`
+                    : `Coupon "${deleteTarget.code}" deleted permanently.`
+            });
+            setDeleteTarget(null);
+            await fetchCoupons();
+        } catch (err) {
+            setDeleteTarget(null);
+            setFeedback({
+                type: "error",
+                text: err.response?.data?.message || "Could not delete coupon."
+            });
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -313,6 +342,14 @@ export default function AdminCouponsPage() {
                                                             {coupon.isActive ? "Deactivate" : "Activate"}
                                                         </span>
                                                     </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setDeleteTarget(coupon)}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-red-200 text-[#991B1B] hover:bg-red-50 text-[11px] font-semibold cursor-pointer"
+                                                    >
+                                                        <Trash2 className="w-3 h-3" />
+                                                        <span>Delete</span>
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -373,6 +410,14 @@ export default function AdminCouponsPage() {
                                         }`}
                                     >
                                         {coupon.isActive ? "Deactivate" : "Activate"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setDeleteTarget(coupon)}
+                                        className="px-3 py-2 rounded-sm border border-red-200 text-[#991B1B] text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1"
+                                    >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>Delete</span>
                                     </button>
                                 </div>
                             </div>
@@ -448,6 +493,44 @@ export default function AdminCouponsPage() {
                                     : toggleTarget.isActive
                                       ? "Confirm Deactivate"
                                       : "Confirm Activate"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Delete Confirmation Modal */}
+            {deleteTarget && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
+                    <div
+                        onClick={() => !deleting && setDeleteTarget(null)}
+                        className="fixed inset-0 bg-charcoal/50 backdrop-blur-xs"
+                    />
+                    <div className="relative z-10 max-w-md w-full bg-surface-container-lowest border border-outline-variant rounded-sm p-6 space-y-4 shadow-xl">
+                        <h3 className="font-headline text-xl font-semibold text-on-surface">
+                            Delete Coupon &ldquo;{deleteTarget.code}&rdquo;?
+                        </h3>
+                        <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                            {(deleteTarget.usedCount ?? 0) > 0
+                                ? `This coupon has already been used ${deleteTarget.usedCount} time(s), so deleting will deactivate it while preserving order and usage history.`
+                                : "This coupon has never been used and will be permanently removed."}
+                        </p>
+                        <div className="flex items-center justify-end gap-3 pt-2">
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={() => setDeleteTarget(null)}
+                                className="px-4 py-2 rounded-sm border border-outline-variant text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-40"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={handleDeleteConfirm}
+                                className="px-4 py-2 rounded-sm bg-[#991B1B] text-white text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                            >
+                                {deleting ? "Deleting..." : "Confirm Delete"}
                             </button>
                         </div>
                     </div>
