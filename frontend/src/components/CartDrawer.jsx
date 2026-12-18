@@ -5,6 +5,7 @@ import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2, Tr
 import API, { formatPaise } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import CartSuggestions from "./CartSuggestions";
 
 const FREE_SHIPPING_THRESHOLD = 99900; // ₹999 in paise
 
@@ -236,6 +237,13 @@ export default function CartDrawer({ open, onClose }) {
                                         </motion.div>
                                     );
                                 })
+                            )}
+                            {user && items.length > 0 && (
+                                <CartSuggestions
+                                    cartItems={items}
+                                    variant="drawer"
+                                    onNavigate={onClose}
+                                />
                             )}
                         </div>
 

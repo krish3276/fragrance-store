@@ -5,6 +5,7 @@ import API, { formatPaise } from "../api/api";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import heroBannerImg from "../assets/hero-banner.jpg";
+import CartSuggestions from "../components/CartSuggestions";
 
 export default function CartPage() {
     const { user } = useAuth();
@@ -137,6 +138,7 @@ export default function CartPage() {
                         </Link>
                     </div>
                 ) : (
+                    <>
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
                         {/* Left: Items List */}
                         <div className="lg:col-span-8 flex flex-col gap-5">
@@ -339,6 +341,8 @@ export default function CartPage() {
                             </div>
                         </aside>
                     </div>
+                    <CartSuggestions cartItems={items} variant="page" />
+                </>
                 )}
             </div>
         </div>
