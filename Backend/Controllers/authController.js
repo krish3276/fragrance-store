@@ -269,7 +269,7 @@ const forgotPassword = async (req, res, next) => {
         }
 
         const normalizedEmail = await validateEmailWithMx(email);
-        const user = await User.findOne({ email: normalizedEmail, isActive: true });
+        const user = await User.findOne({ email: normalizedEmail, isActive: { $ne: false } });
 
         if (user) {
             const rawToken = crypto.randomBytes(32).toString("hex");
@@ -340,7 +340,7 @@ const resetPassword = async (req, res, next) => {
             {
                 resetPasswordToken: hashedToken,
                 resetPasswordExpires: { $gt: new Date() },
-                isActive: true
+                isActive: { $ne: false }
             },
             {
                 $set: { password: hashedPassword },
