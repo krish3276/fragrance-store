@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
     ChevronLeft,
     ChevronRight,
+    Download,
     Edit3,
+    ExternalLink,
     Plus,
     Power,
     RefreshCw,
@@ -14,6 +16,7 @@ import {
 } from "lucide-react";
 import API, { formatPaise } from "../../api/api";
 import { useAuth } from "../../context/AuthContext";
+import { optimizeCloudinaryUrl } from "../../utils/imageUrl";
 
 export default function AdminProductsPage() {
     const navigate = useNavigate();
@@ -27,6 +30,8 @@ export default function AdminProductsPage() {
     const [search, setSearch] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("");
     const [statusFilter, setStatusFilter] = useState("");
+    const [stockFilter, setStockFilter] = useState("");
+    const [limit, setLimit] = useState(10);
     const [page, setPage] = useState(1);
 
     const [loading, setLoading] = useState(true);
@@ -47,14 +52,14 @@ export default function AdminProductsPage() {
         try {
             const params = new URLSearchParams();
             params.set("page", String(page));
-            params.set("limit", "10");
+            params.set("limit", String(limit));
             if (search) params.set("search", search);
             if (categoryFilter) params.set("category", categoryFilter);
             if (statusFilter) params.set("isActive", statusFilter);
 
             const res = await API.get(`/admin/products?${params.toString()}`);
             setProducts(res.data?.data?.products || []);
-            setMeta(res.data?.meta || { page: 1, limit: 10, total: 0, totalPages: 1 });
+            setMeta(res.data?.meta || { page: 1, limit, total: 0, totalPages: 1 });
         } catch (err) {
             if (err.response?.status === 401) {
                 logout();
@@ -65,7 +70,7 @@ export default function AdminProductsPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, search, categoryFilter, statusFilter, logout, navigate]);
+    }, [page, limit, search, categoryFilter, statusFilter, logout, navigate]);
 
     useEffect(() => {
         fetchProducts();
@@ -82,6 +87,7 @@ export default function AdminProductsPage() {
         setSearch("");
         setCategoryFilter("");
         setStatusFilter("");
+        setStockFilter("");
         setPage(1);
     };
 
@@ -127,7 +133,7 @@ export default function AdminProductsPage() {
         }
     };
 
-    const hasActiveFilters = Boolean(search || categoryFilter || statusFilter);
+    const hasActiveFilters = Boolean(search || categoryFilter || statusFilter || stockFilter);
 
     const getPriceSummary = (variants = []) => {
         if (!variants.length) return "—";
@@ -144,21 +150,78 @@ export default function AdminProductsPage() {
         return { total, hasOut, hasLow };
     };
 
+    const displayedProducts = useMemo(() => {
+        if (!stockFilter) return products;
+        return products.filter((product) => {
+            const info = getStockSummary(product.variants);
+            if (stockFilter === "out") return info.total === 0 || info.hasOut;
+            if (stockFilter === "low") return !info.hasOut && info.hasLow;
+            if (stockFilter === "in") return !info.hasOut && !info.hasLow && info.total > 0;
+            return true;
+        });
+    }, [products, stockFilter]);
+
+    const handleExportCsv = () => {
+        if (!displayedProducts.length) return;
+        const headers = [
+            "Name",
+            "Slug",
+            "Category",
+            "Gender",
+            "Fragrance Family",
+            "SKUs",
+            "Price Range (INR)",
+            "Total Stock",
+            "Status"
+        ];
+        const escapeCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const rows = displayedProducts.map((p) => [
+            p.name,
+            p.slug,
+            p.category?.name || "",
+            p.gender || "",
+            p.fragranceFamily || "",
+            (p.variants || []).map((v) => v.sku).join("; "),
+            getPriceSummary(p.variants),
+            getStockSummary(p.variants).total,
+            p.isActive ? "Active" : "Inactive"
+        ]);
+        const csv = [headers, ...rows].map((r) => r.map(escapeCell).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `aurelia-products-page-${meta.page}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
     return (
         <div className="space-y-5">
             {/* Top Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs text-on-surface-variant tabular-nums">
-                    Showing <strong className="text-on-surface">{products.length}</strong> of{" "}
+                    Showing <strong className="text-on-surface">{displayedProducts.length}</strong> of{" "}
                     <strong className="text-on-surface">{meta.total}</strong> products
                 </div>
-                <Link
-                    to="/admin/products/new"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary text-xs font-semibold uppercase tracking-[0.12em] transition-colors"
-                >
-                    <Plus className="w-4 h-4" />
-                    <span>Add Product</span>
-                </Link>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        disabled={displayedProducts.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-sm border border-charcoal text-charcoal hover:bg-charcoal hover:text-on-charcoal disabled:opacity-40 text-xs font-semibold uppercase tracking-[0.12em] cursor-pointer transition-colors"
+                    >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export CSV</span>
+                    </button>
+                    <Link
+                        to="/admin/products/new"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-primary text-on-primary hover:bg-primary-hover text-xs font-semibold uppercase tracking-[0.12em] transition-colors"
+                    >
+                        <Plus className="w-4 h-4" />
+                        <span>Add Product</span>
+                    </Link>
+                </div>
             </div>
 
             {actionMessage.text && (
@@ -220,6 +283,18 @@ export default function AdminProductsPage() {
                     </select>
 
                     <select
+                        value={stockFilter}
+                        onChange={(e) => setStockFilter(e.target.value)}
+                        aria-label="Filter by stock level"
+                        className="px-3 py-2 rounded-sm bg-surface border border-outline-variant text-xs focus:outline-none focus:border-charcoal"
+                    >
+                        <option value="">Stock: All</option>
+                        <option value="in">In Stock</option>
+                        <option value="low">Low Stock (≤ 5)</option>
+                        <option value="out">Out of Stock</option>
+                    </select>
+
+                    <select
                         value={statusFilter}
                         onChange={(e) => {
                             setStatusFilter(e.target.value);
@@ -266,7 +341,7 @@ export default function AdminProductsPage() {
                         <span>Retry</span>
                     </button>
                 </div>
-            ) : products.length === 0 ? (
+            ) : displayedProducts.length === 0 ? (
                 <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-10 text-center space-y-3">
                     <p className="font-headline text-2xl font-semibold text-on-surface">
                         No products found
@@ -310,7 +385,7 @@ export default function AdminProductsPage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-outline-variant/50 text-xs">
-                                {products.map((product) => {
+                                {displayedProducts.map((product) => {
                                     const stockInfo = getStockSummary(product.variants);
                                     const skus = (product.variants || []).map((v) => v.sku).join(", ");
                                     return (
@@ -320,8 +395,10 @@ export default function AdminProductsPage() {
                                                     <div className="w-11 h-14 rounded-sm bg-surface-container-low border border-outline-variant/60 overflow-hidden shrink-0">
                                                         {product.images?.[0] ? (
                                                             <img
-                                                                src={product.images[0]}
+                                                                src={optimizeCloudinaryUrl(product.images[0], { width: 160 })}
                                                                 alt={product.name}
+                                                                loading="lazy"
+                                                                decoding="async"
                                                                 className="w-full h-full object-cover"
                                                             />
                                                         ) : (
@@ -353,31 +430,44 @@ export default function AdminProductsPage() {
                                                 {getPriceSummary(product.variants)}
                                             </td>
                                             <td className="py-3 px-4 whitespace-nowrap tabular-nums">
-                                                <span className="font-semibold text-on-surface">
-                                                    {stockInfo.total}
-                                                </span>
-                                                <span className="text-on-surface-variant ml-1">
-                                                    ({product.variants?.length || 0} var)
-                                                </span>
-                                                {stockInfo.hasOut ? (
-                                                    <span className="block text-[10px] font-semibold text-[#991B1B]">
-                                                        Out-of-stock variant
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-semibold text-on-surface">
+                                                        {stockInfo.total}
                                                     </span>
-                                                ) : stockInfo.hasLow ? (
-                                                    <span className="block text-[10px] font-semibold text-amber-800">
-                                                        Low-stock variant
+                                                    <span
+                                                        className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${
+                                                            stockInfo.hasOut
+                                                                ? "bg-red-50 text-[#991B1B] border-red-200"
+                                                                : stockInfo.hasLow
+                                                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                                                  : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                                        }`}
+                                                    >
+                                                        {stockInfo.hasOut
+                                                            ? "Out"
+                                                            : stockInfo.hasLow
+                                                              ? "Low"
+                                                              : "In stock"}
                                                     </span>
-                                                ) : null}
+                                                </div>
+                                                <span className="text-[11px] text-on-surface-variant">
+                                                    {product.variants?.length || 0} variant{(product.variants?.length || 0) === 1 ? "" : "s"}
+                                                </span>
                                             </td>
                                             <td className="py-3 px-4 whitespace-nowrap">
                                                 <span
-                                                    className={`inline-block px-2 py-0.5 rounded-[2px] border text-[10px] font-semibold uppercase tracking-wider ${
+                                                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-semibold uppercase tracking-wider ${
                                                         product.isActive
                                                             ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                                                             : "bg-stone-100 text-stone-600 border-stone-300"
                                                     }`}
                                                 >
-                                                    {product.isActive ? "Active" : "Inactive"}
+                                                    <span
+                                                        className={`w-1.5 h-1.5 rounded-full ${
+                                                            product.isActive ? "bg-emerald-700" : "bg-stone-500"
+                                                        }`}
+                                                    />
+                                                    <span>{product.isActive ? "Active" : "Inactive"}</span>
                                                 </span>
                                             </td>
                                             <td className="py-3 px-4 text-on-surface-variant whitespace-nowrap">
@@ -391,6 +481,17 @@ export default function AdminProductsPage() {
                                             </td>
                                             <td className="py-3 px-4 text-right whitespace-nowrap">
                                                 <div className="inline-flex items-center gap-2">
+                                                    {product.isActive && product.slug && (
+                                                        <Link
+                                                            to={`/product/${product.slug}`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            title="View on storefront"
+                                                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-sm border border-outline-variant hover:border-charcoal text-[11px] font-semibold text-on-surface-variant hover:text-on-surface"
+                                                        >
+                                                            <ExternalLink className="w-3 h-3" />
+                                                        </Link>
+                                                    )}
                                                     <Link
                                                         to={`/admin/products/${product._id}/edit`}
                                                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm border border-outline-variant hover:border-charcoal text-[11px] font-semibold text-on-surface"
@@ -430,7 +531,7 @@ export default function AdminProductsPage() {
 
                     {/* Mobile Card List */}
                     <div className="md:hidden space-y-3">
-                        {products.map((product) => {
+                        {displayedProducts.map((product) => {
                             const stockInfo = getStockSummary(product.variants);
                             return (
                                 <div
@@ -502,12 +603,28 @@ export default function AdminProductsPage() {
                         })}
                     </div>
 
-                    {/* Pagination */}
-                    {meta.totalPages > 1 && (
-                        <div className="flex items-center justify-between pt-2">
-                            <span className="text-xs text-on-surface-variant">
+                    {/* Pagination & Rows per page */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                        <div className="flex items-center gap-2.5 text-xs text-on-surface-variant">
+                            <label htmlFor="products-rows-per-page">Rows per page:</label>
+                            <select
+                                id="products-rows-per-page"
+                                value={limit}
+                                onChange={(e) => {
+                                    setLimit(Number(e.target.value));
+                                    setPage(1);
+                                }}
+                                className="px-2 py-1 rounded-sm border border-outline-variant bg-surface-container-lowest text-xs text-on-surface tabular-nums focus:outline-none focus:border-charcoal"
+                            >
+                                <option value={10}>10</option>
+                                <option value={25}>25</option>
+                                <option value={50}>50</option>
+                            </select>
+                            <span className="tabular-nums">
                                 Page {meta.page} of {meta.totalPages}
                             </span>
+                        </div>
+                        {meta.totalPages > 1 && (
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
@@ -528,8 +645,8 @@ export default function AdminProductsPage() {
                                     <ChevronRight className="w-4 h-4" />
                                 </button>
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </>
             )}
 

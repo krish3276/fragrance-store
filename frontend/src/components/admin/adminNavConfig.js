@@ -9,7 +9,8 @@ import {
     Settings,
     ShoppingCart,
     TicketPercent,
-    Users
+    Users,
+    Warehouse
 } from "lucide-react";
 
 export const ADMIN_NAV_ITEMS = [
@@ -30,6 +31,12 @@ export const ADMIN_NAV_ITEMS = [
         label: "Products",
         subtitle: "Fragrance catalog, variants, pricing, and inventory",
         icon: Package
+    },
+    {
+        path: "/admin/inventory",
+        label: "Inventory",
+        subtitle: "Variant stock on hand, low-stock alerts, and restocking",
+        icon: Warehouse
     },
     {
         path: "/admin/categories",

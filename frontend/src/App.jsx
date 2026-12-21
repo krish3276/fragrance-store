@@ -29,6 +29,7 @@ const AdminLoginPage = lazy(() => import("./pages/admin/AdminLoginPage"));
 const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"));
 const AdminAnalyticsPage = lazy(() => import("./pages/admin/AdminAnalyticsPage"));
 const AdminProductsPage = lazy(() => import("./pages/admin/AdminProductsPage"));
+const AdminInventoryPage = lazy(() => import("./pages/admin/AdminInventoryPage"));
 const AdminProductCreatePage = lazy(() => import("./pages/admin/AdminProductCreatePage"));
 const AdminProductEditPage = lazy(() => import("./pages/admin/AdminProductEditPage"));
 const AdminOrdersPage = lazy(() => import("./pages/admin/AdminOrdersPage"));
@@ -347,6 +348,8 @@ export default function App() {
                                                     <AdminAnalyticsPage />
                                                 ) : item.path === "/admin/products" ? (
                                                     <AdminProductsPage />
+                                                ) : item.path === "/admin/inventory" ? (
+                                                    <AdminInventoryPage />
                                                 ) : item.path === "/admin/orders" ? (
                                                     <AdminOrdersPage />
                                                 ) : item.path === "/admin/customers" ? (
