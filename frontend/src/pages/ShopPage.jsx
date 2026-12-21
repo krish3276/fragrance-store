@@ -20,6 +20,7 @@ import ShopFilterSidebar from "../components/ShopFilterSidebar";
 import PriceDisplay from "../components/PriceDisplay";
 import NotifyMeModal from "../components/NotifyMeModal";
 import heroBannerImg from "../assets/hero-banner.jpg";
+import { optimizeCloudinaryUrl } from "../utils/imageUrl";
 
 const SORT_OPTIONS = [
     { value: "newest", label: "Newest Arrivals" },
@@ -571,8 +572,10 @@ export default function ShopPage() {
                                                         className="block w-full h-full"
                                                     >
                                                         <img
-                                                            src={primaryImg}
+                                                            src={optimizeCloudinaryUrl(primaryImg, { width: 600 })}
                                                             alt={product.name}
+                                                            loading="lazy"
+                                                            decoding="async"
                                                             onError={(e) => {
                                                                 e.currentTarget.src = heroBannerImg;
                                                             }}
@@ -580,8 +583,10 @@ export default function ShopPage() {
                                                         />
                                                         {hoverImg && (
                                                             <img
-                                                                src={hoverImg}
+                                                                src={optimizeCloudinaryUrl(hoverImg, { width: 600 })}
                                                                 alt={`${product.name} alternate`}
+                                                                loading="lazy"
+                                                                decoding="async"
                                                                 className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-300"
                                                             />
                                                         )}

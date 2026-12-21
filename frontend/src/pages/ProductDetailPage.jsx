@@ -16,6 +16,7 @@ import {
     Truck
 } from "lucide-react";
 import API, { formatPaise } from "../api/api";
+import { optimizeCloudinaryUrl } from "../utils/imageUrl";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
@@ -284,8 +285,10 @@ export default function ProductDetailPage() {
                         <AnimatePresence mode="wait">
                             <motion.img
                                 key={currentImage}
-                                src={currentImage}
+                                src={optimizeCloudinaryUrl(currentImage, { width: 1000 })}
                                 alt={product.name}
+                                fetchPriority="high"
+                                decoding="async"
                                 initial={{ opacity: 0.4 }}
                                 animate={{ opacity: 1 }}
                                 exit={{ opacity: 0.4 }}
@@ -319,8 +322,10 @@ export default function ProductDetailPage() {
                                     }`}
                                 >
                                     <img
-                                        src={imgUrl}
+                                        src={optimizeCloudinaryUrl(imgUrl, { width: 240 })}
                                         alt={`${product.name} view ${idx + 1}`}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="w-full h-full object-cover"
                                     />
                                 </button>
@@ -777,8 +782,10 @@ export default function ProductDetailPage() {
                                 >
                                     <div className="aspect-[3/4] bg-charcoal overflow-hidden">
                                         <img
-                                            src={rel.images?.[0] || heroBannerImg}
+                                            src={optimizeCloudinaryUrl(rel.images?.[0], { width: 600 }) || heroBannerImg}
                                             alt={rel.name}
+                                            loading="lazy"
+                                            decoding="async"
                                             onError={(e) => {
                                                 e.currentTarget.src = heroBannerImg;
                                             }}

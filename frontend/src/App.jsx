@@ -1,48 +1,63 @@
-import { useEffect, useLayoutEffect } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
 import { WishlistProvider } from "./context/WishlistContext";
 import Layout from "./components/Layout";
-import AuthPage from "./pages/AuthPage";
 import HomePage from "./pages/HomePage";
 import ShopPage from "./pages/ShopPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
-import WishlistPage from "./pages/WishlistPage";
-import AtelierPage from "./pages/AtelierPage";
-import ScentExchangePage from "./pages/ScentExchangePage";
-import ContactPage from "./pages/ContactPage";
-import NewsletterUnsubscribePage from "./pages/NewsletterUnsubscribePage";
-import CartPage from "./pages/CartPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import OrdersPage from "./pages/OrdersPage";
-import OrderDetailPage from "./pages/OrderDetailPage";
-import AccountPage from "./pages/AccountPage";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import AdminRoute from "./components/admin/AdminRoute";
-import AdminLayout from "./components/admin/AdminLayout";
+import AuthPage from "./pages/AuthPage";
 import { ADMIN_NAV_ITEMS } from "./components/admin/adminNavConfig";
-import AdminLoginPage from "./pages/admin/AdminLoginPage";
-import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
-import AdminAnalyticsPage from "./pages/admin/AdminAnalyticsPage";
-import AdminProductsPage from "./pages/admin/AdminProductsPage";
-import AdminProductCreatePage from "./pages/admin/AdminProductCreatePage";
-import AdminProductEditPage from "./pages/admin/AdminProductEditPage";
-import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
-import AdminOrderDetailPage from "./pages/admin/AdminOrderDetailPage";
-import AdminCategoriesPage from "./pages/admin/AdminCategoriesPage";
-import AdminCategoryFormPage from "./pages/admin/AdminCategoryFormPage";
-import AdminCollectionsPage from "./pages/admin/AdminCollectionsPage";
-import AdminCollectionFormPage from "./pages/admin/AdminCollectionFormPage";
-import AdminCouponsPage from "./pages/admin/AdminCouponsPage";
-import AdminCouponFormPage from "./pages/admin/AdminCouponFormPage";
-import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
-import AdminContentPage from "./pages/admin/AdminContentPage";
-import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
-import AdminCustomerDetailPage from "./pages/admin/AdminCustomerDetailPage";
-import AdminReviewsPage from "./pages/admin/AdminReviewsPage";
-import AdminSectionPlaceholder from "./pages/admin/AdminSectionPlaceholder";
+
+const WishlistPage = lazy(() => import("./pages/WishlistPage"));
+const AtelierPage = lazy(() => import("./pages/AtelierPage"));
+const ScentExchangePage = lazy(() => import("./pages/ScentExchangePage"));
+const ContactPage = lazy(() => import("./pages/ContactPage"));
+const NewsletterUnsubscribePage = lazy(() => import("./pages/NewsletterUnsubscribePage"));
+const CartPage = lazy(() => import("./pages/CartPage"));
+const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
+const OrdersPage = lazy(() => import("./pages/OrdersPage"));
+const OrderDetailPage = lazy(() => import("./pages/OrderDetailPage"));
+const AccountPage = lazy(() => import("./pages/AccountPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+
+const AdminRoute = lazy(() => import("./components/admin/AdminRoute"));
+const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
+const AdminLoginPage = lazy(() => import("./pages/admin/AdminLoginPage"));
+const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage"));
+const AdminAnalyticsPage = lazy(() => import("./pages/admin/AdminAnalyticsPage"));
+const AdminProductsPage = lazy(() => import("./pages/admin/AdminProductsPage"));
+const AdminProductCreatePage = lazy(() => import("./pages/admin/AdminProductCreatePage"));
+const AdminProductEditPage = lazy(() => import("./pages/admin/AdminProductEditPage"));
+const AdminOrdersPage = lazy(() => import("./pages/admin/AdminOrdersPage"));
+const AdminOrderDetailPage = lazy(() => import("./pages/admin/AdminOrderDetailPage"));
+const AdminCategoriesPage = lazy(() => import("./pages/admin/AdminCategoriesPage"));
+const AdminCategoryFormPage = lazy(() => import("./pages/admin/AdminCategoryFormPage"));
+const AdminCollectionsPage = lazy(() => import("./pages/admin/AdminCollectionsPage"));
+const AdminCollectionFormPage = lazy(() => import("./pages/admin/AdminCollectionFormPage"));
+const AdminCouponsPage = lazy(() => import("./pages/admin/AdminCouponsPage"));
+const AdminCouponFormPage = lazy(() => import("./pages/admin/AdminCouponFormPage"));
+const AdminSettingsPage = lazy(() => import("./pages/admin/AdminSettingsPage"));
+const AdminContentPage = lazy(() => import("./pages/admin/AdminContentPage"));
+const AdminCustomersPage = lazy(() => import("./pages/admin/AdminCustomersPage"));
+const AdminCustomerDetailPage = lazy(() => import("./pages/admin/AdminCustomerDetailPage"));
+const AdminReviewsPage = lazy(() => import("./pages/admin/AdminReviewsPage"));
+const AdminSectionPlaceholder = lazy(() => import("./pages/admin/AdminSectionPlaceholder"));
+
+function RouteFallback() {
+    return (
+        <div className="min-h-[60vh] bg-surface flex items-center justify-center px-4">
+            <div className="flex flex-col items-center gap-3">
+                <div className="w-7 h-7 rounded-full border-2 border-champagne-gold/30 border-t-champagne-gold animate-spin" />
+                <span className="font-label text-[10px] uppercase tracking-[0.2em] text-on-surface-variant">
+                    Aurelia
+                </span>
+            </div>
+        </div>
+    );
+}
 
 function StorefrontRoute({ children }) {
     return <Layout>{children}</Layout>;
@@ -91,7 +106,8 @@ export default function App() {
             <AuthProvider>
                 <CartProvider>
                     <WishlistProvider>
-                        <Routes>
+                        <Suspense fallback={<RouteFallback />}>
+                            <Routes>
                             <Route
                                 path="/"
                                 element={
@@ -366,7 +382,8 @@ export default function App() {
                                     </StorefrontRoute>
                                 }
                             />
-                        </Routes>
+                            </Routes>
+                        </Suspense>
                     </WishlistProvider>
                 </CartProvider>
             </AuthProvider>

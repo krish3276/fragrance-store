@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { optimizeCloudinaryUrl } from "../utils/imageUrl";
 import { motion, useScroll, useTransform } from "framer-motion";
 import {
     ArrowRight,
@@ -378,8 +379,10 @@ export default function HomePage() {
                     ) : (
                         <img
                             key={activeBanner?._id || activeBanner?.image || "default-hero"}
-                            src={activeBanner?.image || heroBannerImg}
+                            src={optimizeCloudinaryUrl(activeBanner?.image, { width: 1600 }) || heroBannerImg}
                             alt={activeBanner?.title || "Aurelia sunlit crystal Eau de Parfum bottle on warm travertine"}
+                            fetchPriority="high"
+                            decoding="async"
                             onError={(e) => {
                                 if (e.currentTarget.dataset.fallbackApplied) return;
                                 e.currentTarget.dataset.fallbackApplied = "true";
@@ -656,8 +659,10 @@ export default function HomePage() {
                                                 />
                                             )}
                                             <img
-                                                src={offer.image}
+                                                src={optimizeCloudinaryUrl(offer.image, { width: 900 })}
                                                 alt={offer.title}
+                                                loading="lazy"
+                                                decoding="async"
                                                 onError={(e) => {
                                                     if (e.currentTarget.dataset.fallbackApplied) return;
                                                     e.currentTarget.dataset.fallbackApplied = "true";
@@ -742,8 +747,10 @@ export default function HomePage() {
                                 >
                                     <div className="aspect-[4/3] overflow-hidden bg-charcoal">
                                         <img
-                                            src={cat.image}
+                                            src={optimizeCloudinaryUrl(cat.image, { width: 700 })}
                                             alt={cat.name}
+                                            loading="lazy"
+                                            decoding="async"
                                             onError={(e) => {
                                                 e.currentTarget.src = heroBannerImg;
                                             }}
@@ -831,8 +838,10 @@ export default function HomePage() {
                                     <div className="relative aspect-[3/4] bg-charcoal overflow-hidden">
                                         <Link to={product.isPreview ? "/shop" : `/product/${product.slug}`} className="block w-full h-full">
                                             <img
-                                                src={primaryImage}
+                                                src={optimizeCloudinaryUrl(primaryImage, { width: 600 })}
                                                 alt={product.name}
+                                                loading="lazy"
+                                                decoding="async"
                                                 onError={(e) => {
                                                     e.currentTarget.src = heroBannerImg;
                                                 }}
@@ -840,8 +849,10 @@ export default function HomePage() {
                                             />
                                             {hoverImage && (
                                                 <img
-                                                    src={hoverImage}
+                                                    src={optimizeCloudinaryUrl(hoverImage, { width: 600 })}
                                                     alt={`${product.name} detail`}
+                                                    loading="lazy"
+                                                    decoding="async"
                                                     className="absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                                                 />
                                             )}
@@ -972,8 +983,10 @@ export default function HomePage() {
                                 className="group relative block aspect-square rounded-sm overflow-hidden border border-outline-variant bg-charcoal"
                             >
                                 <img
-                                    src={family.image}
+                                    src={optimizeCloudinaryUrl(family.image, { width: 600 })}
                                     alt={family.label}
+                                    loading="lazy"
+                                    decoding="async"
                                     onError={(e) => {
                                         e.currentTarget.src = atelierCraftImg;
                                     }}
@@ -1038,8 +1051,10 @@ export default function HomePage() {
                             className="lg:col-span-6 overflow-hidden rounded-sm border border-champagne-gold/30"
                         >
                             <img
-                                src={discoveryContent?.image || DUMMY_IMAGES.discovery}
+                                src={optimizeCloudinaryUrl(discoveryContent?.image, { width: 900 }) || DUMMY_IMAGES.discovery}
                                 alt={discoveryContent?.title || "Aurelia Discovery Set gift box"}
+                                loading="lazy"
+                                decoding="async"
                                 onError={(e) => {
                                     if (e.currentTarget.dataset.fallbackApplied) return;
                                     e.currentTarget.dataset.fallbackApplied = "true";
@@ -1144,6 +1159,8 @@ export default function HomePage() {
                         <img
                             src={atelierCraftImg}
                             alt="Aurelia perfumery atelier with saffron, oud, and amber"
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-cover aspect-[4/3]"
                         />
                     </motion.div>
@@ -1182,6 +1199,8 @@ export default function HomePage() {
                                     <img
                                         src={rev.image}
                                         alt={rev.name}
+                                        loading="lazy"
+                                        decoding="async"
                                         className="w-full h-full object-cover"
                                     />
                                 </div>
@@ -1237,6 +1256,8 @@ export default function HomePage() {
                         <img
                             src={DUMMY_IMAGES.boutique}
                             alt="Aurelia luxury boutique interior"
+                            loading="lazy"
+                            decoding="async"
                             onError={(e) => {
                                 e.currentTarget.src = heroBannerImg;
                             }}
