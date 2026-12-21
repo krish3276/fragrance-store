@@ -172,11 +172,10 @@ export default function AdminContentPage() {
             {feedback.text && (
                 <div
                     role="alert"
-                    className={`px-4 py-3 rounded-sm text-xs font-medium flex items-center gap-2 ${
-                        feedback.type === "success"
-                            ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
-                            : "bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B]"
-                    }`}
+                    className={`px-4 py-3 rounded-sm text-xs font-medium flex items-center gap-2 ${feedback.type === "success"
+                        ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
+                        : "bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B]"
+                        }`}
                 >
                     {feedback.type === "success" ? (
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
