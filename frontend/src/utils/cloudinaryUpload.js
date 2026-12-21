@@ -1,15 +1,11 @@
 import API from "../api/api";
 
-/**
- * Uploads an image directly to Cloudinary using the backend's signed-upload parameters.
- * Validates file extension and maxFileSize returned by POST /api/admin/uploads/signature.
- */
-export async function uploadAdminImage(file, type = "product") {
+async function uploadSignedImage(file, signatureEndpoint, body) {
     if (!file) {
         throw new Error("Please select an image file.");
     }
 
-    const sigRes = await API.post("/admin/uploads/signature", { type });
+    const sigRes = await API.post(signatureEndpoint, body);
     const {
         timestamp,
         signature,
@@ -59,4 +55,18 @@ export async function uploadAdminImage(file, type = "product") {
         url: payload.secure_url,
         publicId: payload.public_id
     };
+}
+
+/**
+ * Uploads an admin image directly to Cloudinary using POST /api/admin/uploads/signature.
+ */
+export async function uploadAdminImage(file, type = "product") {
+    return uploadSignedImage(file, "/admin/uploads/signature", { type });
+}
+
+/**
+ * Uploads a customer review photo directly to Cloudinary using POST /api/reviews/upload-signature.
+ */
+export async function uploadReviewImage(file) {
+    return uploadSignedImage(file, "/reviews/upload-signature");
 }

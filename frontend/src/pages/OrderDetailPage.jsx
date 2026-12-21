@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
     AlertTriangle,
     ArrowLeft,
@@ -39,7 +39,14 @@ const STAGE_ICONS = {
 
 export default function OrderDetailPage() {
     const { orderId } = useParams();
+    const { hash } = useLocation();
+    const navigate = useNavigate();
     const { user, loading: authLoading } = useAuth();
+    const activeView = hash === "#track" ? "track" : "details";
+
+    const switchView = (view) => {
+        navigate(`/orders/${encodeURIComponent(orderId)}#${view}`, { replace: true });
+    };
 
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -261,7 +268,44 @@ export default function OrderDetailPage() {
                     </div>
                 )}
 
+                {/* View Switcher: Order Details vs Track Order */}
+                <div
+                    role="tablist"
+                    aria-label="Order view"
+                    className="inline-flex rounded-sm border border-outline-variant bg-surface-container-lowest p-1 gap-1"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeView === "details"}
+                        onClick={() => switchView("details")}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-sm font-label text-xs font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
+                            activeView === "details"
+                                ? "bg-charcoal text-on-charcoal"
+                                : "text-on-surface-variant hover:text-on-surface"
+                        }`}
+                    >
+                        <Package className="w-3.5 h-3.5" />
+                        <span>Order Details</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeView === "track"}
+                        onClick={() => switchView("track")}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-sm font-label text-xs font-semibold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
+                            activeView === "track"
+                                ? "bg-charcoal text-on-charcoal"
+                                : "text-on-surface-variant hover:text-on-surface"
+                        }`}
+                    >
+                        <Truck className="w-3.5 h-3.5" />
+                        <span>Track Order</span>
+                    </button>
+                </div>
+
                 {/* 4.2 & 4.4 Main Tracking Section */}
+                {activeView === "track" && (
                 <section id="track" className="bg-surface-container-lowest border border-outline-variant rounded-sm p-6 sm:p-8 space-y-6 scroll-mt-24">
                     <div>
                         <span className="font-label text-[11px] font-semibold uppercase tracking-[0.22em] text-primary-text">
@@ -415,8 +459,10 @@ export default function OrderDetailPage() {
                         </ol>
                     )}
                 </section>
+                )}
 
                 {/* Two-Column Order Details */}
+                {activeView === "details" && (
                 <div id="details" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start scroll-mt-24">
                     {/* Left Column: Items + Delivery Address */}
                     <div className="lg:col-span-7 space-y-6">
@@ -429,26 +475,53 @@ export default function OrderDetailPage() {
                             </div>
 
                             <div className="divide-y divide-outline-variant/60">
-                                {(order.items || []).map((item) => (
+                                {(order.items || []).map((item) => {
+                                    const productSlug =
+                                        typeof item.product === "object" ? item.product?.slug : null;
+                                    const productHref = productSlug
+                                        ? `/product/${encodeURIComponent(productSlug)}`
+                                        : null;
+                                    const itemImg = (
+                                        <img
+                                            src={item.image || heroBannerImg}
+                                            alt={item.productName}
+                                            onError={(e) => {
+                                                if (e.currentTarget.dataset.fallbackApplied) return;
+                                                e.currentTarget.dataset.fallbackApplied = "true";
+                                                e.currentTarget.src = heroBannerImg;
+                                            }}
+                                            className="w-16 h-20 rounded-sm object-cover border border-outline-variant/70 bg-surface-container-low shrink-0"
+                                        />
+                                    );
+                                    return (
                                     <div
                                         key={item._id || `${item.product}-${item.variantId}`}
                                         className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                                     >
                                         <div className="flex items-center gap-4 min-w-0">
-                                            <img
-                                                src={item.image || heroBannerImg}
-                                                alt={item.productName}
-                                                onError={(e) => {
-                                                    if (e.currentTarget.dataset.fallbackApplied) return;
-                                                    e.currentTarget.dataset.fallbackApplied = "true";
-                                                    e.currentTarget.src = heroBannerImg;
-                                                }}
-                                                className="w-16 h-20 rounded-sm object-cover border border-outline-variant/70 bg-surface-container-low shrink-0"
-                                            />
+                                            {productHref ? (
+                                                <Link
+                                                    to={productHref}
+                                                    className="shrink-0 hover:opacity-90 transition-opacity"
+                                                >
+                                                    {itemImg}
+                                                </Link>
+                                            ) : (
+                                                itemImg
+                                            )}
                                             <div className="min-w-0 space-y-1">
-                                                <p className="font-headline text-lg font-semibold text-on-surface truncate">
-                                                    {item.productName}
-                                                </p>
+                                                {productHref ? (
+                                                    <Link
+                                                        to={productHref}
+                                                        className="font-headline text-lg font-semibold text-on-surface hover:text-primary-text transition-colors truncate block"
+                                                    >
+                                                        {item.productName}
+                                                    </Link>
+                                                ) : (
+                                                    <p className="font-headline text-lg font-semibold text-on-surface truncate">
+                                                        {item.productName}
+                                                    </p>
+                                                )}
                                                 <p className="text-xs text-on-surface-variant">
                                                     Size: <strong className="text-on-surface">{item.size}</strong>
                                                     {item.sku ? ` · SKU: ${item.sku}` : ""}
@@ -465,7 +538,8 @@ export default function OrderDetailPage() {
                                             </span>
                                         </div>
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </section>
 
@@ -619,6 +693,7 @@ export default function OrderDetailPage() {
                         </section>
                     </div>
                 </div>
+                )}
             </div>
 
             <CancelOrderModal

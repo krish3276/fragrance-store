@@ -128,33 +128,6 @@ const SCENT_FAMILIES = [
     { label: "Fresh & Citrus", query: "Fresh", image: DUMMY_IMAGES.cat3 }
 ];
 
-const CUSTOMER_REVIEWS = [
-    {
-        name: "Ananya S.",
-        city: "Mumbai",
-        quote: "Royal Oud lasted through an entire Mumbai wedding. Warm, regal, and never overpowering.",
-        image: DUMMY_IMAGES.rev1
-    },
-    {
-        name: "Rohan M.",
-        city: "New Delhi",
-        quote: "Midnight Amber smells like a ₹14,000 niche bottle. Two sprays stay on my collar till night.",
-        image: DUMMY_IMAGES.rev2
-    },
-    {
-        name: "Priya K.",
-        city: "Bengaluru",
-        quote: "Ordered the Discovery Box first and fell in love with Gulab-e-Khas. Packaging feels royal.",
-        image: DUMMY_IMAGES.rev3
-    },
-    {
-        name: "Vikram & Meera",
-        city: "Hyderabad",
-        quote: "We gifted Aurelia boxes at our engagement. Every guest asked where the fragrances were from.",
-        image: DUMMY_IMAGES.rev4
-    }
-];
-
 export default function HomePage() {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -174,6 +147,8 @@ export default function HomePage() {
     const [productsLoading, setProductsLoading] = useState(true);
     const [liveCategories, setLiveCategories] = useState([]);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
+    const [liveReviews, setLiveReviews] = useState([]);
+    const [reviewsLoading, setReviewsLoading] = useState(true);
     const [heroBanners, setHeroBanners] = useState([]);
     const [promotionalOffers, setPromotionalOffers] = useState([]);
     const [discoveryContent, setDiscoveryContent] = useState(null);
@@ -203,8 +178,9 @@ export default function HomePage() {
             API.get("/products?limit=4"),
             API.get("/categories"),
             API.get("/content"),
-            API.get("/products/atelier-discovery-set")
-        ]).then(([featuredRes, allProdRes, catRes, contentRes, discoveryProdRes]) => {
+            API.get("/products/atelier-discovery-set"),
+            API.get("/reviews/featured?limit=4")
+        ]).then(([featuredRes, allProdRes, catRes, contentRes, discoveryProdRes, reviewsRes]) => {
             if (!mounted) return;
             const featured =
                 featuredRes.status === "fulfilled" ? featuredRes.value.data?.data?.products || [] : [];
@@ -235,6 +211,10 @@ export default function HomePage() {
             if (discoveryProdRes.status === "fulfilled") {
                 setDiscoveryProduct(discoveryProdRes.value.data?.data?.product || null);
             }
+            if (reviewsRes.status === "fulfilled") {
+                setLiveReviews(reviewsRes.value.data?.data?.reviews || []);
+            }
+            setReviewsLoading(false);
             setContentLoading(false);
         });
         return () => {
@@ -1185,49 +1165,119 @@ export default function HomePage() {
                         </h2>
                     </motion.div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
-                        {CUSTOMER_REVIEWS.map((rev, idx) => (
-                            <motion.article
-                                key={rev.name}
-                                initial={{ opacity: 0, y: 20 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true, amount: 0.15 }}
-                                transition={{ duration: 0.55, delay: idx * 0.08, ease: EASE_LUXURY }}
-                                className="bg-surface-container-lowest border border-outline-variant rounded-sm overflow-hidden flex flex-col"
+                    {reviewsLoading ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                            {[0, 1, 2, 3].map((idx) => (
+                                <div
+                                    key={idx}
+                                    className="bg-surface-container-lowest border border-outline-variant rounded-sm overflow-hidden animate-pulse"
+                                >
+                                    <div className="aspect-square bg-surface-container-high" />
+                                    <div className="p-4 space-y-2.5">
+                                        <div className="h-3 w-20 bg-surface-container-high rounded" />
+                                        <div className="h-10 w-full bg-surface-container-high rounded" />
+                                        <div className="h-3 w-24 bg-surface-container-high rounded" />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : liveReviews.length === 0 ? (
+                        <div className="bg-surface-container-lowest border border-outline-variant rounded-sm p-10 text-center max-w-xl mx-auto">
+                            <Star className="w-6 h-6 text-champagne-gold mx-auto mb-2" />
+                            <p className="font-headline text-2xl font-semibold text-on-surface">
+                                Verified Reviews Coming Soon
+                            </p>
+                            <p className="text-xs sm:text-sm text-on-surface-variant mt-1">
+                                Once your order is delivered, share your fragrance impression and photos on any product page.
+                            </p>
+                            <Link
+                                to="/shop"
+                                className="inline-block mt-4 px-6 py-2.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary text-xs font-semibold uppercase tracking-[0.14em] transition-colors"
                             >
-                                <div className="aspect-square overflow-hidden bg-charcoal">
-                                    <img
-                                        src={rev.image}
-                                        alt={rev.name}
-                                        loading="lazy"
-                                        decoding="async"
-                                        className="w-full h-full object-cover"
-                                    />
-                                </div>
-                                <div className="p-4 flex flex-col gap-2.5 flex-1 justify-between">
-                                    <div>
-                                        <div className="flex items-center gap-0.5 text-champagne-gold mb-1.5">
-                                            {[0, 1, 2, 3, 4].map((s) => (
-                                                <Star key={s} className="w-3.5 h-3.5 fill-champagne-gold" />
-                                            ))}
+                                Explore Fragrances
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+                            {liveReviews.map((rev, idx) => {
+                                const cardImage =
+                                    optimizeCloudinaryUrl(
+                                        rev.images?.[0] || rev.product?.images?.[0],
+                                        { width: 600 }
+                                    ) || heroBannerImg;
+                                const reviewerName = rev.user?.name || "Aurelia Client";
+                                const productSlug = rev.product?.slug;
+                                const productName = rev.product?.name || "Aurelia Fragrance";
+
+                                return (
+                                    <motion.article
+                                        key={rev._id || idx}
+                                        initial={{ opacity: 0, y: 20 }}
+                                        whileInView={{ opacity: 1, y: 0 }}
+                                        viewport={{ once: true, amount: 0.15 }}
+                                        transition={{ duration: 0.55, delay: idx * 0.08, ease: EASE_LUXURY }}
+                                        className="bg-surface-container-lowest border border-outline-variant rounded-sm overflow-hidden flex flex-col"
+                                    >
+                                        <div className="aspect-square overflow-hidden bg-charcoal">
+                                            <img
+                                                src={cardImage}
+                                                alt={`${productName} review by ${reviewerName}`}
+                                                loading="lazy"
+                                                decoding="async"
+                                                onError={(e) => {
+                                                    e.currentTarget.src = heroBannerImg;
+                                                }}
+                                                className="w-full h-full object-cover"
+                                            />
                                         </div>
-                                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                                            &ldquo;{rev.quote}&rdquo;
-                                        </p>
-                                    </div>
-                                    <div className="flex items-center justify-between pt-2.5 border-t border-outline-variant/50">
-                                        <div>
-                                            <span className="text-xs font-semibold text-on-surface block">{rev.name}</span>
-                                            <span className="text-[10px] text-on-surface-variant">{rev.city}</span>
+                                        <div className="p-4 flex flex-col gap-2.5 flex-1 justify-between">
+                                            <div>
+                                                <div className="flex items-center gap-0.5 text-champagne-gold mb-1.5">
+                                                    {[1, 2, 3, 4, 5].map((s) => (
+                                                        <Star
+                                                            key={s}
+                                                            className={`w-3.5 h-3.5 ${
+                                                                s <= (rev.rating || 5)
+                                                                    ? "fill-champagne-gold text-champagne-gold"
+                                                                    : "text-outline-variant"
+                                                            }`}
+                                                        />
+                                                    ))}
+                                                </div>
+                                                <p className="text-xs text-on-surface-variant leading-relaxed line-clamp-4">
+                                                    &ldquo;{rev.comment}&rdquo;
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-outline-variant/50">
+                                                <div className="min-w-0">
+                                                    <span className="text-xs font-semibold text-on-surface block truncate">
+                                                        {reviewerName}
+                                                    </span>
+                                                    {productSlug ? (
+                                                        <Link
+                                                            to={`/product/${productSlug}`}
+                                                            className="text-[10px] text-primary-text hover:underline block truncate"
+                                                        >
+                                                            {productName}
+                                                        </Link>
+                                                    ) : (
+                                                        <span className="text-[10px] text-on-surface-variant block truncate">
+                                                            {productName}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {rev.isVerifiedPurchase && (
+                                                    <span className="inline-flex items-center gap-1 font-label text-[10px] font-semibold uppercase text-secondary shrink-0">
+                                                        <BadgeCheck className="w-3.5 h-3.5" /> Verified
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
-                                        <span className="inline-flex items-center gap-1 font-label text-[10px] font-semibold uppercase text-secondary">
-                                            <BadgeCheck className="w-3.5 h-3.5" /> Verified
-                                        </span>
-                                    </div>
-                                </div>
-                            </motion.article>
-                        ))}
-                    </div>
+                                    </motion.article>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             </section>
 

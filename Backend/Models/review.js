@@ -23,6 +23,10 @@ const reviewSchema = new mongoose.Schema(
             required: true,
             trim: true
         },
+        images: {
+            type: [String],
+            default: []
+        },
         isVerifiedPurchase: {
             type: Boolean,
             default: false

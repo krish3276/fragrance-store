@@ -13,10 +13,13 @@ import {
     ShoppingBag,
     Sparkles,
     Star,
-    Truck
+    Truck,
+    ImagePlus,
+    X
 } from "lucide-react";
 import API, { formatPaise } from "../api/api";
 import { optimizeCloudinaryUrl } from "../utils/imageUrl";
+import { uploadReviewImage } from "../utils/cloudinaryUpload";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
@@ -52,6 +55,8 @@ export default function ProductDetailPage() {
     // Review form state
     const [reviewRating, setReviewRating] = useState(5);
     const [reviewComment, setReviewComment] = useState("");
+    const [reviewImages, setReviewImages] = useState([]);
+    const [uploadingReviewImage, setUploadingReviewImage] = useState(false);
     const [submittingReview, setSubmittingReview] = useState(false);
     const [reviewMessage, setReviewMessage] = useState({ type: "", text: "" });
 
@@ -62,6 +67,7 @@ export default function ProductDetailPage() {
         setActiveImageIdx(0);
         setQuantity(1);
         setBagFeedback("");
+        setReviewImages([]);
         setReviewMessage({ type: "", text: "" });
         window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -172,6 +178,37 @@ export default function ProductDetailPage() {
         }
     };
 
+    const handleReviewImageUpload = async (e) => {
+        const files = Array.from(e.target.files || []);
+        e.target.value = "";
+        if (files.length === 0) return;
+
+        const remaining = 3 - reviewImages.length;
+        if (remaining <= 0) {
+            setReviewMessage({ type: "error", text: "You can attach up to 3 photos per review." });
+            return;
+        }
+
+        const toUpload = files.slice(0, remaining);
+        setUploadingReviewImage(true);
+        setReviewMessage({ type: "", text: "" });
+        try {
+            const uploadedUrls = [];
+            for (const file of toUpload) {
+                const { url } = await uploadReviewImage(file);
+                uploadedUrls.push(url);
+            }
+            setReviewImages((prev) => [...prev, ...uploadedUrls]);
+        } catch (err) {
+            setReviewMessage({
+                type: "error",
+                text: err.response?.data?.message || err.message || "Failed to upload review photo."
+            });
+        } finally {
+            setUploadingReviewImage(false);
+        }
+    };
+
     const handleReviewSubmit = async (e) => {
         e.preventDefault();
         if (!user) {
@@ -189,10 +226,12 @@ export default function ProductDetailPage() {
             await API.post("/reviews", {
                 productId: product._id,
                 rating: reviewRating,
-                comment: reviewComment.trim()
+                comment: reviewComment.trim(),
+                images: reviewImages
             });
             setReviewComment("");
             setReviewRating(5);
+            setReviewImages([]);
             setReviewMessage({ type: "success", text: "Thank you! Your verified review has been published." });
 
             const revRes = await API.get(`/products/${product._id}/reviews?page=1&limit=10`);
@@ -670,6 +709,57 @@ export default function ProductDetailPage() {
                                     />
                                 </label>
 
+                                {user && (
+                                    <div className="flex flex-col gap-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="font-label text-xs font-medium text-on-surface">
+                                                Add Photos (Optional, up to 3)
+                                            </span>
+                                            {reviewImages.length < 3 && (
+                                                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-outline-variant bg-surface hover:border-charcoal text-[11px] font-semibold uppercase tracking-wider text-on-surface cursor-pointer transition-colors">
+                                                    <ImagePlus className="w-3.5 h-3.5 text-primary-text" />
+                                                    <span>{uploadingReviewImage ? "Uploading..." : "Upload Photo"}</span>
+                                                    <input
+                                                        type="file"
+                                                        accept="image/png,image/jpeg,image/webp"
+                                                        multiple
+                                                        disabled={uploadingReviewImage}
+                                                        onChange={handleReviewImageUpload}
+                                                        className="hidden"
+                                                    />
+                                                </label>
+                                            )}
+                                        </div>
+
+                                        {reviewImages.length > 0 && (
+                                            <div className="flex flex-wrap gap-2">
+                                                {reviewImages.map((imgUrl, idx) => (
+                                                    <div
+                                                        key={`${imgUrl}-${idx}`}
+                                                        className="relative w-16 h-16 rounded-sm overflow-hidden border border-outline-variant bg-surface-container-low"
+                                                    >
+                                                        <img
+                                                            src={optimizeCloudinaryUrl(imgUrl, { width: 200 })}
+                                                            alt={`Review upload ${idx + 1}`}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setReviewImages((prev) => prev.filter((_, i) => i !== idx))
+                                                            }
+                                                            aria-label="Remove photo"
+                                                            className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-charcoal/80 text-on-charcoal flex items-center justify-center hover:bg-[#991B1B] cursor-pointer"
+                                                        >
+                                                            <X className="w-3 h-3" />
+                                                        </button>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+
                                 {user ? (
                                     <button
                                         type="submit"
@@ -732,6 +822,28 @@ export default function ProductDetailPage() {
                                         <p className="text-sm text-on-surface leading-relaxed">
                                             {rev.comment}
                                         </p>
+
+                                        {Array.isArray(rev.images) && rev.images.length > 0 && (
+                                            <div className="flex flex-wrap gap-2 pt-1">
+                                                {rev.images.map((imgUrl, idx) => (
+                                                    <a
+                                                        key={`${rev._id}-img-${idx}`}
+                                                        href={imgUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-sm overflow-hidden border border-outline-variant hover:border-champagne-gold transition-colors bg-surface-container-low"
+                                                    >
+                                                        <img
+                                                            src={optimizeCloudinaryUrl(imgUrl, { width: 240 })}
+                                                            alt="Customer review"
+                                                            loading="lazy"
+                                                            decoding="async"
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    </a>
+                                                ))}
+                                            </div>
+                                        )}
 
                                         <div className="flex items-center justify-between pt-2.5 border-t border-outline-variant/50 text-xs">
                                             <span className="font-semibold text-on-surface">
