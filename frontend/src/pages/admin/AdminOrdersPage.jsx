@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
     AlertTriangle,
     ChevronLeft,
     ChevronRight,
+    Download,
     Eye,
     RefreshCw,
     RotateCcw,
@@ -33,15 +34,21 @@ const PAYMENT_METHODS = ["COD", "Razorpay"];
 export default function AdminOrdersPage() {
     const navigate = useNavigate();
     const { logout } = useAuth();
+    const [searchParams, setSearchParams] = useSearchParams();
 
     const [orders, setOrders] = useState([]);
+    const [statusCounts, setStatusCounts] = useState({});
     const [meta, setMeta] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
 
     const [searchInput, setSearchInput] = useState("");
     const [search, setSearch] = useState("");
-    const [orderStatus, setOrderStatus] = useState("");
+    const [orderStatus, setOrderStatus] = useState(() => {
+        const initial = searchParams.get("status") || "";
+        return ORDER_STATUSES.includes(initial) ? initial : "";
+    });
     const [paymentStatus, setPaymentStatus] = useState("");
     const [paymentMethod, setPaymentMethod] = useState("");
+    const [limit, setLimit] = useState(10);
     const [page, setPage] = useState(1);
 
     const [loading, setLoading] = useState(true);
@@ -53,15 +60,26 @@ export default function AdminOrdersPage() {
         try {
             const params = new URLSearchParams();
             params.set("page", String(page));
-            params.set("limit", "10");
+            params.set("limit", String(limit));
             if (search) params.set("search", search);
             if (orderStatus) params.set("orderStatus", orderStatus);
             if (paymentStatus) params.set("paymentStatus", paymentStatus);
             if (paymentMethod) params.set("paymentMethod", paymentMethod);
 
-            const res = await API.get(`/admin/orders?${params.toString()}`);
-            setOrders(res.data?.data?.orders || []);
-            setMeta(res.data?.meta || { page: 1, limit: 10, total: 0, totalPages: 1 });
+            const [ordersRes, statsRes] = await Promise.allSettled([
+                API.get(`/admin/orders?${params.toString()}`),
+                API.get("/admin/dashboard/stats")
+            ]);
+
+            if (ordersRes.status === "rejected") {
+                throw ordersRes.reason;
+            }
+            setOrders(ordersRes.value.data?.data?.orders || []);
+            setMeta(ordersRes.value.data?.meta || { page: 1, limit, total: 0, totalPages: 1 });
+
+            if (statsRes.status === "fulfilled") {
+                setStatusCounts(statsRes.value.data?.data?.ordersByStatus || {});
+            }
         } catch (err) {
             if (err.response?.status === 401) {
                 logout();
@@ -72,11 +90,23 @@ export default function AdminOrdersPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, search, orderStatus, paymentStatus, paymentMethod, logout, navigate]);
+    }, [page, limit, search, orderStatus, paymentStatus, paymentMethod, logout, navigate]);
 
     useEffect(() => {
         fetchOrders();
     }, [fetchOrders]);
+
+    const applyStatusFilter = (nextStatus) => {
+        setOrderStatus(nextStatus);
+        setPage(1);
+        const nextParams = new URLSearchParams(searchParams);
+        if (nextStatus) {
+            nextParams.set("status", nextStatus);
+        } else {
+            nextParams.delete("status");
+        }
+        setSearchParams(nextParams, { replace: true });
+    };
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
@@ -87,11 +117,55 @@ export default function AdminOrdersPage() {
     const handleClearFilters = () => {
         setSearchInput("");
         setSearch("");
-        setOrderStatus("");
+        applyStatusFilter("");
         setPaymentStatus("");
         setPaymentMethod("");
         setPage(1);
     };
+
+    const handleExportCsv = () => {
+        if (!orders.length) return;
+        const headers = [
+            "Order Number",
+            "Date",
+            "Customer",
+            "Email",
+            "City",
+            "Items",
+            "Total (INR)",
+            "Payment Method",
+            "Payment Status",
+            "Order Status",
+            "Refund Status"
+        ];
+        const escapeCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const rows = orders.map((o) => [
+            o.orderNumber,
+            new Date(o.createdAt).toISOString(),
+            o.user?.name || o.shippingAddress?.fullName || "Customer",
+            o.user?.email || "",
+            o.shippingAddress?.city || "",
+            o.items?.length || 0,
+            (Number(o.totalAmount || 0) / 100).toFixed(2),
+            o.paymentMethod,
+            o.paymentStatus,
+            o.orderStatus,
+            o.paymentDetails?.refundStatus || "None"
+        ]);
+        const csv = [headers, ...rows].map((r) => r.map(escapeCell).join(",")).join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `aurelia-orders-page-${meta.page}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+
+    const totalAllOrders = Object.values(statusCounts).reduce(
+        (sum, n) => sum + Number(n || 0),
+        0
+    );
 
     const hasActiveFilters = Boolean(search || orderStatus || paymentStatus || paymentMethod);
 
@@ -102,14 +176,64 @@ export default function AdminOrdersPage() {
                     Showing <strong className="text-on-surface">{orders.length}</strong> of{" "}
                     <strong className="text-on-surface">{meta.total}</strong> orders
                 </div>
+                <div className="flex items-center gap-2.5">
+                    <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        disabled={orders.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-charcoal text-charcoal hover:bg-charcoal hover:text-on-charcoal disabled:opacity-40 text-xs font-semibold uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Export CSV</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={fetchOrders}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-outline-variant bg-surface-container-lowest text-xs font-semibold uppercase tracking-wider text-on-surface hover:border-charcoal cursor-pointer"
+                    >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </div>
+
+            {/* Status Tabs */}
+            <div className="border-b border-outline-variant flex items-center gap-5 overflow-x-auto">
                 <button
                     type="button"
-                    onClick={fetchOrders}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm border border-outline-variant bg-surface-container-lowest text-xs font-semibold uppercase tracking-wider text-on-surface hover:border-charcoal cursor-pointer"
+                    onClick={() => applyStatusFilter("")}
+                    className={`pb-3 border-b-2 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                        orderStatus === ""
+                            ? "border-champagne-gold text-on-surface"
+                            : "border-transparent text-on-surface-variant hover:text-on-surface"
+                    }`}
                 >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Refresh</span>
+                    All{" "}
+                    <span className="ml-1 px-1.5 py-0.5 rounded-full bg-surface-container text-on-surface text-[10px] tabular-nums">
+                        {totalAllOrders}
+                    </span>
                 </button>
+                {ORDER_STATUSES.map((status) => (
+                    <button
+                        key={status}
+                        type="button"
+                        onClick={() => applyStatusFilter(status)}
+                        className={`pb-3 border-b-2 text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                            orderStatus === status
+                                ? "border-champagne-gold text-on-surface"
+                                : "border-transparent text-on-surface-variant hover:text-on-surface"
+                        }`}
+                    >
+                        {status}{" "}
+                        <span
+                            className={`ml-1 px-1.5 py-0.5 rounded-full border text-[10px] tabular-nums ${
+                                ORDER_STATUS_STYLES[status] || "bg-surface-container text-on-surface"
+                            }`}
+                        >
+                            {statusCounts[status] || 0}
+                        </span>
+                    </button>
+                ))}
             </div>
 
             {/* Filters Bar */}
@@ -142,10 +266,7 @@ export default function AdminOrdersPage() {
                 <div className="flex flex-wrap items-center gap-2.5">
                     <select
                         value={orderStatus}
-                        onChange={(e) => {
-                            setOrderStatus(e.target.value);
-                            setPage(1);
-                        }}
+                        onChange={(e) => applyStatusFilter(e.target.value)}
                         aria-label="Filter by order status"
                         className="px-3 py-2 rounded-sm bg-surface border border-outline-variant text-xs focus:outline-none focus:border-charcoal"
                     >
@@ -253,6 +374,7 @@ export default function AdminOrdersPage() {
                                 <tr className="border-b border-outline-variant/70 text-[10px] font-label font-semibold uppercase tracking-[0.14em] text-on-surface-variant bg-surface-container-low/60">
                                     <th className="py-3 px-4">Order #</th>
                                     <th className="py-3 px-4">Customer</th>
+                                    <th className="py-3 px-4">Items</th>
                                     <th className="py-3 px-4">Date</th>
                                     <th className="py-3 px-4">Total</th>
                                     <th className="py-3 px-4">Payment</th>
@@ -274,8 +396,14 @@ export default function AdminOrdersPage() {
                                                     {order.user?.name || order.shippingAddress?.fullName || "Customer"}
                                                 </p>
                                                 <p className="text-[11px] text-on-surface-variant truncate max-w-[180px]">
-                                                    {order.user?.email || "—"}
+                                                    {order.shippingAddress?.city
+                                                        ? `${order.shippingAddress.city}${order.shippingAddress.state ? `, ${order.shippingAddress.state}` : ""}`
+                                                        : order.user?.email || "—"}
                                                 </p>
+                                            </td>
+                                            <td className="py-3 px-4 text-on-surface-variant tabular-nums whitespace-nowrap">
+                                                {order.items?.length || 0}{" "}
+                                                {(order.items?.length || 0) === 1 ? "item" : "items"}
                                             </td>
                                             <td className="py-3 px-4 text-on-surface-variant whitespace-nowrap">
                                                 {new Date(order.createdAt).toLocaleDateString("en-IN", {
@@ -400,12 +528,28 @@ export default function AdminOrdersPage() {
                         })}
                     </div>
 
-                    {/* Pagination */}
-                    {meta.totalPages > 1 && (
-                        <div className="flex items-center justify-between pt-2">
-                            <span className="text-xs text-on-surface-variant">
+                    {/* Pagination & Rows per page */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                        <div className="flex items-center gap-2.5 text-xs text-on-surface-variant">
+                            <label htmlFor="orders-rows-per-page">Rows per page:</label>
+                            <select
+                                id="orders-rows-per-page"
+                                value={limit}
+                                onChange={(e) => {
+                                    setLimit(Number(e.target.value));
+                                    setPage(1);
+                                }}
+                                className="px-2 py-1 rounded-sm border border-outline-variant bg-surface-container-lowest text-xs text-on-surface tabular-nums focus:outline-none focus:border-charcoal"
+                            >
+                                <option value={10}>10</option>
+                                <option value={25}>25</option>
+                                <option value={50}>50</option>
+                            </select>
+                            <span className="tabular-nums">
                                 Page {meta.page} of {meta.totalPages}
                             </span>
+                        </div>
+                        {meta.totalPages > 1 && (
                             <div className="flex items-center gap-2">
                                 <button
                                     type="button"
@@ -426,8 +570,8 @@ export default function AdminOrdersPage() {
                                     <ChevronRight className="w-4 h-4" />
                                 </button>
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
                 </>
             )}
         </div>
