@@ -283,34 +283,132 @@ export default function ScentExchangePage() {
                                             transition={{ duration: 2.5, delay: 1.5 }}
                                         />
 
-                                        {/* Candlesticks */}
+                                        {/* Perfume Flacon Candlesticks */}
                                         {CANDLES.map((c, idx) => {
                                             const top = Math.min(c.open, c.close);
-                                            const height = Math.max(6, Math.abs(c.close - c.open));
+                                            const bodyH = Math.max(22, Math.abs(c.close - c.open) + 8);
+                                            const bottom = top + bodyH;
                                             const color = c.bull ? "#34D399" : "#FB7185";
+                                            const darkShade = c.bull ? "#059669" : "#E11D48";
+                                            const capTop = top - 9;
+                                            const collarTop = top - 4;
+                                            const shoulderY = top + 4.5;
+                                            const liquidTop = top + Math.round(bodyH * 0.36);
+                                            const wickTop = Math.min(c.high - 4, capTop - 5);
+                                            const wickBottom = Math.max(c.low + 4, bottom + 5);
+
+                                            // Angled-shoulder luxury flacon silhouette (16px wide)
+                                            const bottlePath = [
+                                                `M ${c.x - 3} ${top}`,
+                                                `L ${c.x + 3} ${top}`,
+                                                `L ${c.x + 8} ${shoulderY}`,
+                                                `L ${c.x + 8} ${bottom - 2}`,
+                                                `Q ${c.x + 8} ${bottom} ${c.x + 6} ${bottom}`,
+                                                `L ${c.x - 6} ${bottom}`,
+                                                `Q ${c.x - 8} ${bottom} ${c.x - 8} ${bottom - 2}`,
+                                                `L ${c.x - 8} ${shoulderY}`,
+                                                "Z"
+                                            ].join(" ");
+
                                             return (
                                                 <motion.g
                                                     key={c.x}
                                                     initial={{ opacity: 0, scaleY: 0.4 }}
-                                                    animate={{ opacity: 0.72, scaleY: 1 }}
+                                                    animate={{ opacity: 0.94, scaleY: 1 }}
                                                     transition={{ duration: 0.6, delay: 0.25 + idx * 0.36 }}
                                                 >
+                                                    {/* Upper & lower market wicks (outside the bottle) */}
                                                     <line
                                                         x1={c.x}
-                                                        y1={c.high}
+                                                        y1={wickTop}
                                                         x2={c.x}
-                                                        y2={c.low}
+                                                        y2={capTop}
                                                         stroke={color}
-                                                        strokeWidth="1.3"
+                                                        strokeOpacity="0.65"
+                                                        strokeWidth="1.2"
                                                     />
+                                                    <line
+                                                        x1={c.x}
+                                                        y1={bottom}
+                                                        x2={c.x}
+                                                        y2={wickBottom}
+                                                        stroke={color}
+                                                        strokeOpacity="0.65"
+                                                        strokeWidth="1.2"
+                                                    />
+
+                                                    {/* Gold crown / cap */}
                                                     <rect
-                                                        x={c.x - 4}
-                                                        y={top}
-                                                        width="8"
-                                                        height={height}
+                                                        x={c.x - 3.5}
+                                                        y={capTop}
+                                                        width="7"
+                                                        height="4.5"
+                                                        rx="1"
+                                                        fill="#D4AF37"
+                                                    />
+                                                    {/* Metallic collar */}
+                                                    <rect
+                                                        x={c.x - 2.5}
+                                                        y={collarTop}
+                                                        width="5"
+                                                        height="4"
+                                                        fill="#E5C87B"
+                                                    />
+
+                                                    {/* Glass flacon body */}
+                                                    <path
+                                                        d={bottlePath}
+                                                        fill={color}
+                                                        fillOpacity="0.14"
+                                                        stroke={color}
+                                                        strokeWidth="1.15"
+                                                    />
+
+                                                    {/* Fragrance liquid fill inside lower body */}
+                                                    <rect
+                                                        x={c.x - 6.6}
+                                                        y={liquidTop}
+                                                        width="13.2"
+                                                        height={Math.max(4, bottom - liquidTop - 2.5)}
                                                         rx="1"
                                                         fill={color}
-                                                        fillOpacity="0.65"
+                                                        fillOpacity="0.68"
+                                                    />
+
+                                                    {/* Thick glass base */}
+                                                    <rect
+                                                        x={c.x - 6.6}
+                                                        y={bottom - 2.2}
+                                                        width="13.2"
+                                                        height="1.6"
+                                                        rx="0.6"
+                                                        fill={darkShade}
+                                                        fillOpacity="0.75"
+                                                    />
+
+                                                    {/* Left glass specular highlight */}
+                                                    <line
+                                                        x1={c.x - 5.2}
+                                                        y1={shoulderY + 2}
+                                                        x2={c.x - 5.2}
+                                                        y2={bottom - 3.5}
+                                                        stroke="#FAF8F5"
+                                                        strokeOpacity="0.4"
+                                                        strokeWidth="1"
+                                                        strokeLinecap="round"
+                                                    />
+
+                                                    {/* Miniature front label plaque */}
+                                                    <rect
+                                                        x={c.x - 3.5}
+                                                        y={top + bodyH * 0.42}
+                                                        width="7"
+                                                        height="5.5"
+                                                        rx="0.6"
+                                                        fill="#171513"
+                                                        fillOpacity="0.78"
+                                                        stroke="#C9A968"
+                                                        strokeWidth="0.6"
                                                     />
                                                 </motion.g>
                                             );
