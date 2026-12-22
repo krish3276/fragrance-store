@@ -19,6 +19,8 @@ if (!process.env.CLOUDINARY_API_KEY) process.env.CLOUDINARY_API_KEY = "demo_api_
 if (!process.env.CLOUDINARY_API_SECRET) process.env.CLOUDINARY_API_SECRET = "demo_api_secret";
 
 const { app } = require("../server");
+const { login: loginController } = require("../Controllers/authController");
+const { sanitizeInPlace } = require("../Middleware/sanitizeMiddleware");
 const User = require("../Models/user");
 const Category = require("../Models/category");
 const Product = require("../Models/product");
@@ -900,6 +902,428 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
 
             // Now legacyAdmin is the last active admin; trying to deactivate legacyAdmin via a temp second admin or checking DB
             assert.ok(legacyAdminDoc);
+        });
+    });
+
+    describe("Security Remediation Group 1 (SEC-HTTP-01 & SEC-VAL-01)", () => {
+        it("SEC-HTTP-01: sets helmet security headers on API responses", async () => {
+            const res = await fetch(`${baseUrl}/api/products`);
+            assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+            assert.ok(res.headers.get("x-frame-options"));
+            assert.ok(res.headers.get("content-security-policy"));
+        });
+
+        it("SEC-VAL-01: strips MongoDB $ operators and dotted keys from nested objects and rejects operator login payloads", async () => {
+            const payload = {
+                email: { $ne: "" },
+                nested: { "user.role": "admin", safe: "ok", $gt: 0 },
+                items: [{ $where: "1==1", name: "Oud" }]
+            };
+            sanitizeInPlace(payload);
+            assert.deepEqual(payload, {
+                email: {},
+                nested: { safe: "ok" },
+                items: [{ name: "Oud" }]
+            });
+
+            const queryRes = await fetch(`${baseUrl}/api/products?search[$ne]=oud`);
+            assert.equal(queryRes.status, 200);
+        });
+    });
+
+    describe("Security Remediation Group 2 (SEC-PAY-01 & SEC-AUTH-01/02/03)", () => {
+        it("SEC-PAY-01: hides razorpaySignature and creationAttemptId from customer GET /api/orders responses", async () => {
+            const cust = await User.create({
+                name: "Pay Sec Customer",
+                email: "paysec.cust@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer"
+            });
+            const custToken = jwt.sign(
+                { id: cust._id, tokenVersion: cust.tokenVersion ?? 0 },
+                process.env.JWT_SECRET,
+                { expiresIn: "1h" }
+            );
+
+            const prod = await Product.findOne({ isActive: true });
+            const order = await Order.create({
+                orderNumber: `ORD-SEC-${Date.now()}`,
+                user: cust._id,
+                items: [
+                    {
+                        product: prod._id,
+                        variantId: prod.variants[0]._id,
+                        productName: prod.name,
+                        size: prod.variants[0].size,
+                        sku: prod.variants[0].sku,
+                        unitPrice: prod.variants[0].price,
+                        quantity: 1,
+                        totalPrice: prod.variants[0].price
+                    }
+                ],
+                shippingAddress: {
+                    fullName: "Pay Sec Customer",
+                    phone: "9876543210",
+                    addressLine1: "10 Park Street",
+                    city: "Mumbai",
+                    state: "Maharashtra",
+                    postalCode: "400001"
+                },
+                subtotal: prod.variants[0].price,
+                discount: 0,
+                shippingCharge: 0,
+                totalAmount: prod.variants[0].price,
+                paymentMethod: "Razorpay",
+                paymentStatus: "Paid",
+                orderStatus: "Confirmed",
+                paymentDetails: {
+                    provider: "razorpay",
+                    razorpayOrderId: "order_sec_1",
+                    razorpayPaymentId: "pay_sec_1",
+                    razorpaySignature: "secret_sig_should_not_leak",
+                    creationAttemptId: "attempt_uuid_should_not_leak",
+                    orderCreationStatus: "Created"
+                }
+            });
+
+            const listRes = await fetch(`${baseUrl}/api/orders`, {
+                headers: { Authorization: `Bearer ${custToken}` }
+            });
+            assert.equal(listRes.status, 200);
+            const listBody = await listRes.json();
+            const found = listBody.data.orders.find((o) => o.orderNumber === order.orderNumber);
+            assert.ok(found);
+            assert.equal(found.paymentDetails.razorpaySignature, undefined);
+            assert.equal(found.paymentDetails.creationAttemptId, undefined);
+
+            const detailRes = await fetch(`${baseUrl}/api/orders/${order.orderNumber}`, {
+                headers: { Authorization: `Bearer ${custToken}` }
+            });
+            assert.equal(detailRes.status, 200);
+            const detailBody = await detailRes.json();
+            assert.equal(detailBody.data.order.paymentDetails.razorpaySignature, undefined);
+            assert.equal(detailBody.data.order.paymentDetails.creationAttemptId, undefined);
+
+            const dbOrder = await Order.findById(order._id).select(
+                "+paymentDetails.razorpaySignature +paymentDetails.creationAttemptId"
+            );
+            assert.equal(dbOrder.paymentDetails.razorpaySignature, "secret_sig_should_not_leak");
+            assert.equal(dbOrder.paymentDetails.creationAttemptId, "attempt_uuid_should_not_leak");
+        });
+
+        it("SEC-AUTH-01: POST /api/auth/logout requires auth, revokes caller JWTs, and leaves other users intact", async () => {
+            const unauthRes = await fetch(`${baseUrl}/api/auth/logout`, { method: "POST" });
+            assert.equal(unauthRes.status, 401);
+
+            const userA = await User.create({
+                name: "Logout User A",
+                email: "logout.a@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer"
+            });
+            const userB = await User.create({
+                name: "Logout User B",
+                email: "logout.b@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer"
+            });
+
+            const tokenA = jwt.sign(
+                { id: userA._id, tokenVersion: userA.tokenVersion ?? 0 },
+                process.env.JWT_SECRET,
+                { expiresIn: "1h" }
+            );
+            const tokenB = jwt.sign(
+                { id: userB._id, tokenVersion: userB.tokenVersion ?? 0 },
+                process.env.JWT_SECRET,
+                { expiresIn: "1h" }
+            );
+
+            const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+                method: "POST",
+                headers: { Authorization: `Bearer ${tokenA}` }
+            });
+            assert.equal(logoutRes.status, 200);
+
+            const afterA = await fetch(`${baseUrl}/api/auth/profile`, {
+                headers: { Authorization: `Bearer ${tokenA}` }
+            });
+            assert.equal(afterA.status, 401);
+
+            const afterB = await fetch(`${baseUrl}/api/auth/profile`, {
+                headers: { Authorization: `Bearer ${tokenB}` }
+            });
+            assert.equal(afterB.status, 200);
+        });
+
+        it("SEC-AUTH-02 & SEC-AUTH-03: hides User.password by default, supports change-password, and prevents deactivated enumeration", async () => {
+            const disabledUser = await User.create({
+                name: "Disabled User",
+                email: "disabled.enum@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer",
+                isActive: false
+            });
+
+            const defaultDoc = await User.findById(disabledUser._id).lean();
+            assert.equal(defaultDoc.password, undefined);
+
+            const invokeLogin = async (email, password) => {
+                let statusCode = 200;
+                let payload = null;
+                const res = {
+                    status(code) {
+                        statusCode = code;
+                        return this;
+                    },
+                    json(body) {
+                        payload = body;
+                        return this;
+                    }
+                };
+                await loginController({ body: { email, password } }, res, (err) => {
+                    if (err) throw err;
+                });
+                return { status: statusCode, body: payload };
+            };
+
+            const disabledCorrect = await invokeLogin("disabled.enum@gmail.com", "Pass@1234");
+            assert.equal(disabledCorrect.status, 401);
+
+            const nonexistent = await invokeLogin("nonexistent.enum@gmail.com", "Pass@1234");
+            assert.equal(nonexistent.status, 401);
+
+            assert.equal(disabledCorrect.body.errorCode, nonexistent.body.errorCode);
+            assert.equal(disabledCorrect.body.message, nonexistent.body.message);
+
+            const activeUser = await User.create({
+                name: "Active Password User",
+                email: "active.pw@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer",
+                isActive: true
+            });
+            const activeToken = jwt.sign(
+                { id: activeUser._id, tokenVersion: activeUser.tokenVersion ?? 0 },
+                process.env.JWT_SECRET,
+                { expiresIn: "1h" }
+            );
+
+            const profileRes = await fetch(`${baseUrl}/api/auth/profile`, {
+                headers: { Authorization: `Bearer ${activeToken}` }
+            });
+            assert.equal(profileRes.status, 200);
+            const profileBody = await profileRes.json();
+            assert.equal(profileBody.data.user.password, undefined);
+
+            const changeRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${activeToken}`
+                },
+                body: JSON.stringify({ currentPassword: "Pass@1234", newPassword: "NewPass@1234" })
+            });
+            assert.equal(changeRes.status, 200);
+        });
+    });
+
+    describe("Security Remediation Group 3 (SEC-RATE-01 & SEC-UPLOAD-01)", () => {
+        it("SEC-RATE-01: enforces publicFormLimiter (429) on stock-alert and newsletter-unsubscribe while allowing initial requests", async () => {
+            const prod = await Product.findOne({ isActive: true });
+
+            // 1st request to newsletter-unsubscribe succeeds through rate limiter (returns 400 for invalid token, not 429)
+            const firstUnsub = await fetch(`${baseUrl}/api/newsletter/unsubscribe`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token: "invalid_test_token" })
+            });
+            assert.notEqual(firstUnsub.status, 429);
+
+            // Requests 2..5 to stock-alert pass limiter (400/404 validation, not 429)
+            for (let i = 0; i < 4; i++) {
+                const res = await fetch(`${baseUrl}/api/products/${prod._id}/notify`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email: "invalid-email" })
+                });
+                assert.notEqual(res.status, 429);
+            }
+
+            // 6th request triggers 429 on stock-alert
+            const notify429 = await fetch(`${baseUrl}/api/products/${prod._id}/notify`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email: "invalid-email" })
+            });
+            assert.equal(notify429.status, 429);
+            const notifyBody = await notify429.json();
+            assert.equal(notifyBody.errorCode, "RATE_LIMIT_EXCEEDED");
+
+            // Newsletter-unsubscribe is also protected by publicFormLimiter -> 429
+            const unsub429 = await fetch(`${baseUrl}/api/newsletter/unsubscribe`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token: "invalid_test_token" })
+            });
+            assert.equal(unsub429.status, 429);
+        });
+
+        it("SEC-UPLOAD-01: signs uploadPreset when configured, preserves RBAC/formats, and never exposes API secret", async () => {
+            const unauthReview = await fetch(`${baseUrl}/api/reviews/upload-signature`, { method: "POST" });
+            assert.equal(unauthReview.status, 401);
+
+            const cust = await User.create({
+                name: "Upload Test Customer",
+                email: "upload.cust@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer"
+            });
+            const custToken = jwt.sign(
+                { id: cust._id, tokenVersion: cust.tokenVersion ?? 0 },
+                process.env.JWT_SECRET,
+                { expiresIn: "1h" }
+            );
+
+            const admin = await User.create({
+                name: "Upload Test Admin",
+                email: "upload.admin@gmail.com",
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "admin"
+            });
+            const adminToken = jwt.sign(
+                { id: admin._id, tokenVersion: admin.tokenVersion ?? 0 },
+                process.env.JWT_SECRET,
+                { expiresIn: "1h" }
+            );
+
+            const forbiddenAdminUpload = await fetch(`${baseUrl}/api/admin/uploads/signature`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${custToken}`
+                },
+                body: JSON.stringify({ type: "product" })
+            });
+            assert.equal(forbiddenAdminUpload.status, 403);
+
+            const prevPreset = process.env.CLOUDINARY_UPLOAD_PRESET;
+            process.env.CLOUDINARY_UPLOAD_PRESET = "aurelia_signed_5mb";
+            try {
+                const revSigRes = await fetch(`${baseUrl}/api/reviews/upload-signature`, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${custToken}` }
+                });
+                assert.equal(revSigRes.status, 200);
+                const revSigBody = await revSigRes.json();
+                assert.equal(revSigBody.data.uploadPreset, "aurelia_signed_5mb");
+                assert.equal(revSigBody.data.folder, "fragrance-store/reviews");
+                assert.equal(revSigBody.data.apiSecret, undefined);
+
+                const admSigRes = await fetch(`${baseUrl}/api/admin/uploads/signature`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${adminToken}`
+                    },
+                    body: JSON.stringify({ type: "product" })
+                });
+                assert.equal(admSigRes.status, 200);
+                const admSigBody = await admSigRes.json();
+                assert.equal(admSigBody.data.uploadPreset, "aurelia_signed_5mb");
+                assert.equal(admSigBody.data.folder, "fragrance-store/products");
+                assert.equal(admSigBody.data.apiSecret, undefined);
+
+                const invalidTypeRes = await fetch(`${baseUrl}/api/admin/uploads/signature`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${adminToken}`
+                    },
+                    body: JSON.stringify({ type: "executable" })
+                });
+                assert.equal(invalidTypeRes.status, 400);
+            } finally {
+                if (prevPreset === undefined) {
+                    delete process.env.CLOUDINARY_UPLOAD_PRESET;
+                } else {
+                    process.env.CLOUDINARY_UPLOAD_PRESET = prevPreset;
+                }
+            }
+        });
+    });
+
+    describe("Phase 4.4A — Login Timing Security Fix (SEC-AUTH-02)", () => {
+        it("executes bcrypt.compare for nonexistent emails and returns identical 401 responses without JWT", async () => {
+            await User.create({
+                name: "Timing Active",
+                email: "timing.active@gmail.com",
+                password: await bcrypt.hash("Correct@123", 10),
+                role: "customer",
+                isActive: true
+            });
+            await User.create({
+                name: "Timing Disabled",
+                email: "timing.disabled@gmail.com",
+                password: await bcrypt.hash("Correct@123", 10),
+                role: "customer",
+                isActive: false
+            });
+
+            const invokeLogin = async (email, password) => {
+                let statusCode = 200;
+                let payload = null;
+                const res = {
+                    status(code) {
+                        statusCode = code;
+                        return this;
+                    },
+                    json(body) {
+                        payload = body;
+                        return this;
+                    }
+                };
+                await loginController({ body: { email, password } }, res, (err) => {
+                    if (err) throw err;
+                });
+                return { status: statusCode, body: payload };
+            };
+
+            // 1. Valid active account -> 200 + JWT
+            const activeOk = await invokeLogin("timing.active@gmail.com", "Correct@123");
+            assert.equal(activeOk.status, 200);
+            assert.ok(activeOk.body?.data?.token);
+
+            // 2. Incorrect password -> 401, no JWT
+            const wrongPw = await invokeLogin("timing.active@gmail.com", "Wrong@123");
+            assert.equal(wrongPw.status, 401);
+            assert.equal(wrongPw.body?.data?.token, undefined);
+
+            // 3. Nonexistent email -> executes bcrypt.compare against dummy hash, 401, no JWT
+            let compareCalls = 0;
+            const origCompare = bcrypt.compare;
+            bcrypt.compare = async (...args) => {
+                compareCalls += 1;
+                return origCompare.apply(bcrypt, args);
+            };
+            let nonexistent;
+            try {
+                nonexistent = await invokeLogin("timing.missing@gmail.com", "Wrong@123");
+            } finally {
+                bcrypt.compare = origCompare;
+            }
+            assert.equal(compareCalls, 1);
+            assert.equal(nonexistent.status, 401);
+            assert.equal(nonexistent.body?.data?.token, undefined);
+
+            // 4. Deactivated account (even with correct password) -> 401, no JWT, identical message/code
+            const disabled = await invokeLogin("timing.disabled@gmail.com", "Correct@123");
+            assert.equal(disabled.status, 401);
+            assert.equal(disabled.body?.data?.token, undefined);
+            assert.equal(disabled.body.errorCode, nonexistent.body.errorCode);
+            assert.equal(disabled.body.message, nonexistent.body.message);
+            assert.equal(wrongPw.body.errorCode, nonexistent.body.errorCode);
+            assert.equal(wrongPw.body.message, nonexistent.body.message);
         });
     });
 });

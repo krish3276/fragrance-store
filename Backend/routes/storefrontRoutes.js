@@ -14,6 +14,6 @@ router.get("/content", getPublicContent);
 router.get("/settings", getPublicSettings);
 router.post("/contact", publicFormLimiter, submitContact);
 router.post("/newsletter/subscribe", publicFormLimiter, subscribeNewsletter);
-router.post("/newsletter/unsubscribe", unsubscribeNewsletter);
+router.post("/newsletter/unsubscribe", publicFormLimiter, unsubscribeNewsletter);
 
 module.exports = router;

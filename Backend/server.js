@@ -1,6 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -27,10 +28,14 @@ const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 const { handleRazorpayWebhook } = require("./Controllers/paymentController");
 const { startBackgroundWorkers } = require("./workers/backgroundWorkers");
 const errorMiddleware = require("./Middleware/errorMiddleware");
+const { sanitizeMiddleware } = require("./Middleware/sanitizeMiddleware");
 const { generalApiLimiter } = require("./Middleware/rateLimitMiddleware");
 const { sendError } = require("./utils/apiResponse");
 
 const app = express();
+
+// Apply standard HTTP security headers
+app.use(helmet());
 
 // Trust first reverse proxy hop for accurate client IP rate limiting
 app.set("trust proxy", 1);
@@ -63,7 +68,8 @@ app.post(
     handleRazorpayWebhook
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "200kb" }));
+app.use(sanitizeMiddleware);
 
 // General API rate limiter (excluding Razorpay webhook)
 app.use("/api", (req, res, next) => {

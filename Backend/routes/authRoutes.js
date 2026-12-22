@@ -5,6 +5,7 @@ const router = express.Router();
 const {
     signup,
     login,
+    logout,
     getProfile,
     changePassword,
     forgotPassword,
@@ -21,6 +22,7 @@ router.post("/forgot-password", authLimiter, forgotPassword);
 router.post("/reset-password/:token", authLimiter, resetPassword);
 
 // Protected authentication routes
+router.post("/logout", authMiddleware, logout);
 router.get("/profile", authMiddleware, getProfile);
 router.put("/change-password", authMiddleware, changePassword);
 

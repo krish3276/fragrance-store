@@ -13,7 +13,8 @@ async function uploadSignedImage(file, signatureEndpoint, body) {
         cloudName,
         folder,
         allowedFormats = ["jpg", "jpeg", "png", "webp"],
-        maxFileSize = 5 * 1024 * 1024
+        maxFileSize = 5 * 1024 * 1024,
+        uploadPreset
     } = sigRes.data?.data || {};
 
     if (!signature || !apiKey || !cloudName) {
@@ -37,6 +38,9 @@ async function uploadSignedImage(file, signatureEndpoint, body) {
     formData.append("signature", signature);
     formData.append("folder", folder);
     formData.append("allowed_formats", allowedFormats.join(","));
+    if (uploadPreset) {
+        formData.append("upload_preset", uploadPreset);
+    }
 
     const uploadRes = await fetch(
         `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`,

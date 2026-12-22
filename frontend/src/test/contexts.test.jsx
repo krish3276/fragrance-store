@@ -93,15 +93,44 @@ describe("AuthContext, CartContext & WishlistContext", () => {
             expect(screen.getByTestId("wishlist-count")).toHaveTextContent("1");
         });
 
+        API.post.mockResolvedValue({ data: { success: true, data: null } });
+
         const user = userEvent.setup();
         await user.click(screen.getByText("Logout"));
 
         await waitFor(() => {
+            expect(API.post).toHaveBeenCalledWith("/auth/logout");
             expect(screen.getByTestId("auth-email")).toHaveTextContent("none");
             expect(screen.getByTestId("cart-count")).toHaveTextContent("0");
             expect(screen.getByTestId("wishlist-count")).toHaveTextContent("0");
         });
         expect(localStorage.getItem("token")).toBeNull();
+    });
+
+    it("clears frontend auth state and token even when POST /auth/logout fails", async () => {
+        localStorage.setItem("token", "test-jwt");
+        API.get.mockResolvedValue({
+            data: { data: { user: { _id: "u1", email: "client@gmail.com", role: "customer" } } }
+        });
+        API.post.mockRejectedValue(new Error("Network error"));
+
+        render(
+            <AuthProvider>
+                <AuthProbe />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByTestId("auth-email")).toHaveTextContent("client@gmail.com");
+        });
+
+        const user = userEvent.setup();
+        await user.click(screen.getByText("Logout"));
+
+        await waitFor(() => {
+            expect(screen.getByTestId("auth-email")).toHaveTextContent("none");
+            expect(localStorage.getItem("token")).toBeNull();
+        });
     });
 
     it("clears invalid token when /auth/profile fails", async () => {

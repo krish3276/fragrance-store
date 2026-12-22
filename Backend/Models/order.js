@@ -117,7 +117,8 @@ const paymentDetailsSchema = new mongoose.Schema(
         },
         razorpaySignature: {
             type: String,
-            trim: true
+            trim: true,
+            select: false
         },
         status: {
             type: String,
@@ -133,7 +134,8 @@ const paymentDetailsSchema = new mongoose.Schema(
         },
         creationAttemptId: {
             type: String,
-            trim: true
+            trim: true,
+            select: false
         },
         orderCreationStartedAt: {
             type: Date

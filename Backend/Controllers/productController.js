@@ -646,10 +646,12 @@ const getUploadSignature = async (req, res, next) => {
 
         const timestamp = Math.floor(Date.now() / 1000);
         const allowedFormats = ["jpg", "jpeg", "png", "webp"];
+        const uploadPreset = (process.env.CLOUDINARY_UPLOAD_PRESET || "").trim();
         const paramsToSign = {
             timestamp,
             folder,
-            allowed_formats: allowedFormats.join(",")
+            allowed_formats: allowedFormats.join(","),
+            ...(uploadPreset ? { upload_preset: uploadPreset } : {})
         };
 
         const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
@@ -664,7 +666,8 @@ const getUploadSignature = async (req, res, next) => {
                 cloudName,
                 folder,
                 allowedFormats,
-                maxFileSize: 5 * 1024 * 1024
+                maxFileSize: 5 * 1024 * 1024,
+                ...(uploadPreset ? { uploadPreset } : {})
             }
         });
     } catch (error) {

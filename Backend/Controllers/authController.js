@@ -6,6 +6,9 @@ const { sendSuccess, sendError } = require("../utils/apiResponse");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
 const { sendWelcomeEmail } = require("../services/emailService");
 
+// Fixed cost-10 bcrypt hash used for constant-time login comparison on nonexistent emails
+const DUMMY_BCRYPT_HASH = "$2b$10$QUptIieR7MNZdejZ7Rz9uOA2rqXNK69VA0yynoL.rylDfYp.J/f8.";
+
 const signAuthToken = (user) =>
     jwt.sign(
         {
@@ -101,28 +104,13 @@ const login = async (req, res, next) => {
 
         const normalizedEmail = String(email).trim().toLowerCase();
 
-        const user = await User.findOne({ email: normalizedEmail }).select(
-            "-resetPasswordToken -resetPasswordExpires"
-        );
+        const user = await User.findOne({ email: normalizedEmail })
+            .select("+password -resetPasswordToken -resetPasswordExpires");
 
-        if (!user) {
-            return sendError(res, {
-                statusCode: 401,
-                message: "Invalid email or password",
-                errorCode: "INVALID_CREDENTIALS"
-            });
-        }
+        const hashToCompare = user ? user.password : DUMMY_BCRYPT_HASH;
+        const isPasswordCorrect = await bcrypt.compare(String(password), hashToCompare);
 
-        if (!user.isActive) {
-            return sendError(res, {
-                statusCode: 403,
-                message: "Your account has been deactivated",
-                errorCode: "ACCOUNT_DISABLED"
-            });
-        }
-
-        const isPasswordCorrect = await bcrypt.compare(String(password), user.password);
-        if (!isPasswordCorrect) {
+        if (!user || !isPasswordCorrect || !user.isActive) {
             return sendError(res, {
                 statusCode: 401,
                 message: "Invalid email or password",
@@ -188,7 +176,7 @@ const changePassword = async (req, res, next) => {
             });
         }
 
-        const userWithSecret = await User.findById(req.userId).select("password tokenVersion isActive");
+        const userWithSecret = await User.findById(req.userId).select("+password tokenVersion isActive");
 
         if (!userWithSecret) {
             return sendError(res, {
@@ -368,9 +356,28 @@ const resetPassword = async (req, res, next) => {
     }
 };
 
+/**
+ * POST /api/auth/logout
+ * Increments tokenVersion to revoke all previously issued JWTs for the authenticated user.
+ */
+const logout = async (req, res, next) => {
+    try {
+        await User.findByIdAndUpdate(req.userId, { $inc: { tokenVersion: 1 } });
+
+        return sendSuccess(res, {
+            statusCode: 200,
+            message: "Logged out successfully",
+            data: null
+        });
+    } catch (error) {
+        return next(error);
+    }
+};
+
 module.exports = {
     signup,
     login,
+    logout,
     getProfile,
     changePassword,
     forgotPassword,
