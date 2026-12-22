@@ -19,6 +19,7 @@ if (!process.env.CLOUDINARY_API_KEY) process.env.CLOUDINARY_API_KEY = "demo_api_
 if (!process.env.CLOUDINARY_API_SECRET) process.env.CLOUDINARY_API_SECRET = "demo_api_secret";
 
 const { app } = require("../server");
+const { getFrontendUrl, validateProductionEnv } = require("../config/env");
 const { login: loginController } = require("../Controllers/authController");
 const { sanitizeInPlace } = require("../Middleware/sanitizeMiddleware");
 const User = require("../Models/user");
@@ -1324,6 +1325,48 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
             assert.equal(disabled.body.message, nonexistent.body.message);
             assert.equal(wrongPw.body.errorCode, nonexistent.body.errorCode);
             assert.equal(wrongPw.body.message, nonexistent.body.message);
+        });
+    });
+
+    describe("Phase 5.1A — Production Environment Validation", () => {
+        it("validates required production env vars, rejects non-HTTPS origins, and preserves dev fallback", () => {
+            const snapshot = {
+                NODE_ENV: process.env.NODE_ENV,
+                MONGO_URI: process.env.MONGO_URI,
+                JWT_SECRET: process.env.JWT_SECRET,
+                FRONTEND_URL: process.env.FRONTEND_URL,
+                CORS_ORIGINS: process.env.CORS_ORIGINS,
+                CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+                CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+                CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET
+            };
+
+            try {
+                process.env.NODE_ENV = "development";
+                delete process.env.FRONTEND_URL;
+                assert.equal(getFrontendUrl(), "http://localhost:5173");
+                assert.doesNotThrow(() => validateProductionEnv());
+
+                process.env.NODE_ENV = "production";
+                assert.throws(() => getFrontendUrl(), /FRONTEND_URL is required in production/);
+
+                process.env.MONGO_URI = "mongodb+srv://dummy:dummy@cluster.example.net/test";
+                process.env.JWT_SECRET = "dummy_jwt_secret_for_env_validation_test";
+                process.env.FRONTEND_URL = "http://insecure.example.com";
+                process.env.CORS_ORIGINS = "https://store.example.com";
+                process.env.CLOUDINARY_CLOUD_NAME = "demo";
+                process.env.CLOUDINARY_API_KEY = "demo_key";
+                process.env.CLOUDINARY_API_SECRET = "demo_secret";
+                assert.throws(() => validateProductionEnv(), /https:\/\//);
+
+                process.env.FRONTEND_URL = "https://store.example.com";
+                assert.doesNotThrow(() => validateProductionEnv());
+            } finally {
+                for (const [k, v] of Object.entries(snapshot)) {
+                    if (v === undefined) delete process.env[k];
+                    else process.env[k] = v;
+                }
+            }
         });
     });
 });

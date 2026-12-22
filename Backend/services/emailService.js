@@ -1,4 +1,5 @@
 const User = require("../Models/user");
+const { getFrontendUrl } = require("../config/env");
 const { sendEmail } = require("../utils/email");
 
 const escapeHtml = (val) =>
@@ -14,11 +15,7 @@ const formatInr = (paise) => {
     return `₹${rupees.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 };
 
-const getClientBase = () =>
-    (process.env.FRONTEND_URL || process.env.CLIENT_URL || "http://localhost:5173")
-        .split(",")[0]
-        .trim()
-        .replace(/\/+$/, "");
+const getClientBase = () => getFrontendUrl();
 
 const wrapAureliaLayout = ({ title, preheader, bodyHtml }) => `
 <!DOCTYPE html>

@@ -5,6 +5,7 @@ const StoreSettings = require("../Models/storeSettings");
 const ContactMessage = require("../Models/contactMessage");
 const NewsletterSubscriber = require("../Models/newsletterSubscriber");
 const AppError = require("../utils/AppError");
+const { getFrontendUrl } = require("../config/env");
 const { validateMediaUrl } = require("../utils/mediaValidation");
 const { sendSuccess } = require("../utils/apiResponse");
 const { parsePagination, buildMeta } = require("../utils/pagination");
@@ -486,7 +487,7 @@ const subscribeNewsletter = async (req, res, next) => {
             { upsert: true, returnDocument: "after" }
         );
 
-        const frontendBaseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+        const frontendBaseUrl = getFrontendUrl();
         const unsubscribeUrl = `${frontendBaseUrl}/newsletter/unsubscribe?token=${rawToken}`;
 
         await sendEmail({

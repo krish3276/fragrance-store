@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../Models/user");
+const { getFrontendUrl } = require("../config/env");
 const { sendSuccess, sendError } = require("../utils/apiResponse");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
 const { sendWelcomeEmail } = require("../services/emailService");
@@ -274,7 +275,7 @@ const forgotPassword = async (req, res, next) => {
                 }
             );
 
-            const frontendBaseUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+            const frontendBaseUrl = getFrontendUrl();
             const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
 
             await sendEmail({

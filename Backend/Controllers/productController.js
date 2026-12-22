@@ -6,6 +6,7 @@ const Collection = require("../Models/collection");
 const Review = require("../Models/review");
 const StockAlert = require("../Models/stockAlert");
 const AppError = require("../utils/AppError");
+const { getFrontendUrl } = require("../config/env");
 const { sanitizeMediaUrlArray } = require("../utils/mediaValidation");
 const { sendSuccess } = require("../utils/apiResponse");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
@@ -556,7 +557,7 @@ const updateVariantStock = async (req, res, next) => {
             if (pendingAlerts.length > 0) {
                 const updatedVariant = product.variants.id(variantId);
                 const sizeLabel = updatedVariant?.size ? ` (${updatedVariant.size})` : "";
-                const clientBase = (process.env.CLIENT_URL || "http://localhost:5173").split(",")[0].trim();
+                const clientBase = getFrontendUrl();
                 const productUrl = `${clientBase}/product/${product.slug}`;
 
                 await Promise.allSettled(

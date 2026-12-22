@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const connectDB = require("./config/db");
+const { validateProductionEnv } = require("./config/env");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const adminUserRoutes = require("./routes/adminUserRoutes");
@@ -116,6 +117,7 @@ app.use(errorMiddleware);
 
 const startServer = async () => {
     try {
+        validateProductionEnv();
         await connectDB();
         startBackgroundWorkers();
 
