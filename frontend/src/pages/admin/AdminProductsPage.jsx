@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
@@ -56,6 +56,7 @@ export default function AdminProductsPage() {
             if (search) params.set("search", search);
             if (categoryFilter) params.set("category", categoryFilter);
             if (statusFilter) params.set("isActive", statusFilter);
+            if (stockFilter) params.set("stockStatus", stockFilter);
 
             const res = await API.get(`/admin/products?${params.toString()}`);
             setProducts(res.data?.data?.products || []);
@@ -70,7 +71,7 @@ export default function AdminProductsPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, limit, search, categoryFilter, statusFilter, logout, navigate]);
+    }, [page, limit, search, categoryFilter, statusFilter, stockFilter, logout, navigate]);
 
     useEffect(() => {
         fetchProducts();
@@ -150,16 +151,7 @@ export default function AdminProductsPage() {
         return { total, hasOut, hasLow };
     };
 
-    const displayedProducts = useMemo(() => {
-        if (!stockFilter) return products;
-        return products.filter((product) => {
-            const info = getStockSummary(product.variants);
-            if (stockFilter === "out") return info.total === 0 || info.hasOut;
-            if (stockFilter === "low") return !info.hasOut && info.hasLow;
-            if (stockFilter === "in") return !info.hasOut && !info.hasLow && info.total > 0;
-            return true;
-        });
-    }, [products, stockFilter]);
+    const displayedProducts = products;
 
     const handleExportCsv = () => {
         if (!displayedProducts.length) return;
@@ -284,7 +276,10 @@ export default function AdminProductsPage() {
 
                     <select
                         value={stockFilter}
-                        onChange={(e) => setStockFilter(e.target.value)}
+                        onChange={(e) => {
+                            setStockFilter(e.target.value);
+                            setPage(1);
+                        }}
                         aria-label="Filter by stock level"
                         className="px-3 py-2 rounded-sm bg-surface border border-outline-variant text-xs focus:outline-none focus:border-charcoal"
                     >

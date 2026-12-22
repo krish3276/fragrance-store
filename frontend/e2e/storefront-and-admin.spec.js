@@ -1,0 +1,297 @@
+import { test, expect } from "@playwright/test";
+
+const VIEWPORTS = [
+    { name: "mobile-360", width: 360, height: 800 },
+    { name: "mobile-390", width: 390, height: 844 },
+    { name: "tablet-768", width: 768, height: 1024 },
+    { name: "laptop-1024", width: 1024, height: 768 },
+    { name: "desktop-1366", width: 1366, height: 768 },
+    { name: "desktop-1440", width: 1440, height: 900 }
+];
+
+const PUBLIC_ROUTES = [
+    "/",
+    "/shop",
+    "/scent-exchange",
+    "/contact",
+    "/login",
+    "/forgot-password"
+];
+
+const ADMIN_ROUTES = [
+    "/admin/dashboard",
+    "/admin/analytics",
+    "/admin/products",
+    "/admin/inventory",
+    "/admin/categories",
+    "/admin/collections",
+    "/admin/orders",
+    "/admin/customers",
+    "/admin/coupons",
+    "/admin/reviews",
+    "/admin/settings",
+    "/admin/content"
+];
+
+function attachErrorListeners(page) {
+    const consoleErrors = [];
+    const pageErrors = [];
+    const failedApiRequests = [];
+
+    page.on("console", (msg) => {
+        if (msg.type() === "error") {
+            consoleErrors.push(msg.text());
+        }
+    });
+    page.on("pageerror", (err) => {
+        pageErrors.push(err.message);
+    });
+    page.on("response", (res) => {
+        const url = res.url();
+        if (url.includes("/api/") && res.status() >= 500) {
+            failedApiRequests.push(`${res.status()} ${url}`);
+        }
+    });
+
+    return { consoleErrors, pageErrors, failedApiRequests };
+}
+
+test.describe("Storefront Public Pages & Navigation", () => {
+    test("all public routes load without console/page errors or 5xx API failures", async ({ page }) => {
+        test.setTimeout(120000);
+        const { consoleErrors, pageErrors, failedApiRequests } = attachErrorListeners(page);
+
+        for (const route of PUBLIC_ROUTES) {
+            await page.goto(route, { waitUntil: "domcontentloaded" });
+            await expect(page.locator("body")).toBeVisible();
+            await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
+        }
+
+        expect(pageErrors, `Page errors: ${pageErrors.join("; ")}`).toEqual([]);
+        expect(failedApiRequests, `5xx API errors: ${failedApiRequests.join("; ")}`).toEqual([]);
+        expect(consoleErrors, `Console errors: ${consoleErrors.join("; ")}`).toEqual([]);
+    });
+
+    test("product browsing and product details page load", async ({ page }) => {
+        const { pageErrors, failedApiRequests } = attachErrorListeners(page);
+
+        await page.goto("/shop", { waitUntil: "networkidle" });
+        const productLinks = page.locator('a[href^="/product/"]');
+        const count = await productLinks.count();
+        expect(count).toBeGreaterThan(0);
+
+        await productLinks.first().click();
+        await page.waitForURL(/\/product\/.+/);
+        await expect(page.locator("h1")).toBeVisible();
+
+        expect(pageErrors).toEqual([]);
+        expect(failedApiRequests).toEqual([]);
+    });
+});
+
+test.describe("Customer Auth, Cart & Mocked Checkout Flow", () => {
+    test("customer signup/login UI, cart add/quantity, and COD checkout flow (isolated API mocks)", async ({ page }) => {
+        const { pageErrors } = attachErrorListeners(page);
+
+        const mockUser = {
+            _id: "cust_e2e_1",
+            name: "E2E Tester",
+            email: "e2e.tester@gmail.com",
+            phone: "9876543210",
+            role: "customer"
+        };
+        let cartItems = [];
+        const mockOrder = {
+            _id: "ord_e2e_1",
+            orderNumber: "ORD-E2E-1001",
+            orderStatus: "Pending",
+            paymentMethod: "COD",
+            paymentStatus: "Pending",
+            totalAmount: 149900,
+            subtotal: 149900,
+            discount: 0,
+            shippingCharge: 0,
+            createdAt: new Date().toISOString(),
+            items: [
+                {
+                    productId: "prod_1",
+                    productName: "Royal Oud",
+                    size: "50ml",
+                    quantity: 1,
+                    unitPrice: 149900,
+                    lineTotal: 149900
+                }
+            ]
+        };
+
+        await page.route("**/api/auth/login", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    success: true,
+                    data: { token: "e2e-jwt-token", user: mockUser }
+                })
+            });
+        });
+
+        await page.route("**/api/auth/profile", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { user: mockUser } })
+            });
+        });
+
+        await page.route("**/api/cart**", async (route) => {
+            const method = route.request().method();
+            if (method === "POST") {
+                cartItems = [
+                    {
+                        productId: "prod_1",
+                        variantId: "var_1",
+                        productName: "Royal Oud",
+                        size: "50ml",
+                        quantity: 1,
+                        unitPrice: 149900,
+                        lineTotal: 149900,
+                        stock: 10
+                    }
+                ];
+            }
+            const subtotal = cartItems.reduce((sum, i) => sum + i.lineTotal, 0);
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { items: cartItems, subtotal } })
+            });
+        });
+
+        await page.route("**/api/wishlist**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { products: [] } })
+            });
+        });
+
+        await page.route("**/api/users/addresses**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { addresses: [] } })
+            });
+        });
+
+        await page.route("**/api/coupons/available**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { coupons: [] } })
+            });
+        });
+
+        await page.route("**/api/orders/checkout", async (route) => {
+            cartItems = [];
+            await route.fulfill({
+                status: 201,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { order: mockOrder } })
+            });
+        });
+
+        await page.route("**/api/orders/my**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { orders: [mockOrder] } })
+            });
+        });
+
+        // Login
+        await page.goto("/login", { waitUntil: "domcontentloaded" });
+        await page.locator('input[name="email"]').fill("e2e.tester@gmail.com");
+        await page.locator('input[name="password"]').fill("TestPass@123");
+        await page.getByRole("button", { name: /sign in/i }).click();
+        await page.waitForURL((url) => !url.pathname.includes("/login"));
+
+        // Add to cart from shop
+        await page.goto("/shop", { waitUntil: "networkidle" });
+        const addBtn = page.getByRole("button", { name: /add to bag/i }).first();
+        if (await addBtn.isVisible()) {
+            await addBtn.click();
+        } else {
+            // Fallback: trigger cart state directly if all cards need detail view
+            await page.evaluate(async () => {
+                await fetch("/api/cart/items", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ productId: "prod_1", variantId: "var_1", quantity: 1 })
+                });
+            });
+        }
+
+        // Checkout page
+        await page.goto("/checkout", { waitUntil: "networkidle" });
+        await expect(page.getByRole("heading", { name: /checkout/i })).toBeVisible();
+
+        await page.getByPlaceholder(/Full Name \*/i).fill("E2E Tester");
+        await page.getByPlaceholder(/10-Digit Mobile Number \*/i).fill("9876543210");
+        await page.getByPlaceholder(/House \/ Flat \/ Street Address \*/i).fill("42 MG Road");
+        await page.getByPlaceholder(/6-Digit PIN Code \*/i).fill("400001");
+        await page.getByPlaceholder(/City \*/i).fill("Mumbai");
+        await page.getByPlaceholder(/State \(e\.g\. Maharashtra\) \*/i).fill("Maharashtra");
+
+        await page.getByRole("button", { name: /Place COD Order/i }).click();
+        await page.waitForURL(/\/orders/);
+        await expect(page.getByText(/ORD-E2E-1001/i)).toBeVisible();
+
+        expect(pageErrors).toEqual([]);
+    });
+});
+
+test.describe("Admin Authentication & Pages", () => {
+    test("admin can sign in and load all admin routes without runtime or 5xx errors", async ({ page }) => {
+        test.setTimeout(120000);
+        const { consoleErrors, pageErrors, failedApiRequests } = attachErrorListeners(page);
+
+        await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
+        await page.getByPlaceholder(/admin@|email/i).fill("admin@example.com");
+        await page.getByPlaceholder(/password/i).fill("Admin@123456");
+        await page.getByRole("button", { name: /sign in|login|access/i }).click();
+
+        await page.waitForURL(/\/admin\/dashboard/);
+
+        for (const route of ADMIN_ROUTES) {
+            await page.goto(route, { waitUntil: "domcontentloaded" });
+            await expect(page.locator("body")).toBeVisible();
+            await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
+        }
+
+        expect(pageErrors, `Admin page errors: ${pageErrors.join("; ")}`).toEqual([]);
+        expect(failedApiRequests, `Admin 5xx API errors: ${failedApiRequests.join("; ")}`).toEqual([]);
+        expect(consoleErrors, `Admin console errors: ${consoleErrors.join("; ")}`).toEqual([]);
+    });
+});
+
+test.describe("Responsive Layout & Overflow Checks", () => {
+    for (const vp of VIEWPORTS) {
+        test(`no horizontal overflow at ${vp.name} (${vp.width}px) on key storefront pages`, async ({ page }) => {
+            await page.setViewportSize({ width: vp.width, height: vp.height });
+
+            for (const route of ["/", "/shop", "/scent-exchange", "/contact"]) {
+                await page.goto(route, { waitUntil: "networkidle" });
+                const overflow = await page.evaluate(() => {
+                    return {
+                        scrollWidth: document.documentElement.scrollWidth,
+                        innerWidth: window.innerWidth
+                    };
+                });
+                expect(
+                    overflow.scrollWidth,
+                    `Horizontal overflow on ${route} at ${vp.width}px: scrollWidth=${overflow.scrollWidth} > innerWidth=${overflow.innerWidth}`
+                ).toBeLessThanOrEqual(overflow.innerWidth + 1);
+            }
+        });
+    }
+});

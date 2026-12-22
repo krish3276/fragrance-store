@@ -3,7 +3,14 @@ const User = require("../Models/user");
 const Counter = require("../Models/counter");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
-const { parsePagination, buildMeta, escapeRegex } = require("../utils/pagination");
+const {
+    parsePagination,
+    buildMeta,
+    escapeRegex,
+    parseSingleString,
+    parseEnumParam,
+    parseBooleanParam
+} = require("../utils/pagination");
 const { runInTransaction } = require("../utils/transaction");
 
 const SAFE_USER_SELECT = "-password -resetPasswordToken -resetPasswordExpires";
@@ -224,19 +231,17 @@ const adminListUsers = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = {};
 
-        if (req.query.role) {
-            if (!["customer", "admin"].includes(req.query.role)) {
-                throw new AppError("Invalid role filter", 400, "VALIDATION_ERROR");
-            }
-            filter.role = req.query.role;
+        if (req.query.role !== undefined && req.query.role !== "") {
+            filter.role = parseEnumParam(req.query.role, ["customer", "admin"], "role");
         }
 
-        if (req.query.isActive !== undefined) {
-            filter.isActive = req.query.isActive === "true";
+        if (req.query.isActive !== undefined && req.query.isActive !== "") {
+            filter.isActive = parseBooleanParam(req.query.isActive, "isActive");
         }
 
-        if (req.query.search) {
-            const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
+        const searchStr = parseSingleString(req.query.search, "search");
+        if (searchStr) {
+            const regex = new RegExp(escapeRegex(searchStr), "i");
             filter.$or = [{ name: regex }, { email: regex }, { phone: regex }];
         }
 
@@ -345,7 +350,7 @@ const adminUpdateUserStatus = async (req, res, next) => {
             if (targetUser.role === "admin" && isActive === false) {
                 const remainingActiveAdmins = await User.countDocuments({
                     role: "admin",
-                    isActive: true,
+                    isActive: { $ne: false },
                     _id: { $ne: userId }
                 }).session(session);
 

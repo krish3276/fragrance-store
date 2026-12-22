@@ -8,7 +8,15 @@ const StockAlert = require("../Models/stockAlert");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
-const { parsePagination, buildMeta, resolveSort, escapeRegex } = require("../utils/pagination");
+const {
+    parsePagination,
+    buildMeta,
+    resolveSort,
+    escapeRegex,
+    parseSingleString,
+    parseEnumParam,
+    parseBooleanParam
+} = require("../utils/pagination");
 
 const PRODUCT_SORT_MAP = {
     newest: { createdAt: -1 },
@@ -46,8 +54,9 @@ const listProducts = async (req, res, next) => {
 
         const filter = { isActive: true };
 
-        if (req.query.search) {
-            const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
+        const searchStr = parseSingleString(req.query.search, "search");
+        if (searchStr) {
+            const regex = new RegExp(escapeRegex(searchStr), "i");
             filter.$or = [{ name: regex }, { description: regex }, { fragranceFamily: regex }];
         }
 
@@ -93,22 +102,17 @@ const listProducts = async (req, res, next) => {
             }
         }
 
-        if (req.query.gender) {
-            if (!["Men", "Women", "Unisex"].includes(req.query.gender)) {
-                throw new AppError("Invalid gender filter", 400, "VALIDATION_ERROR");
-            }
-            filter.gender = req.query.gender;
+        if (req.query.gender !== undefined && req.query.gender !== "") {
+            filter.gender = parseEnumParam(req.query.gender, ["Men", "Women", "Unisex"], "gender");
         }
 
-        if (req.query.fragranceFamily) {
-            filter.fragranceFamily = new RegExp(
-                `^${escapeRegex(String(req.query.fragranceFamily).trim())}$`,
-                "i"
-            );
+        const familyStr = parseSingleString(req.query.fragranceFamily, "fragranceFamily");
+        if (familyStr) {
+            filter.fragranceFamily = new RegExp(`^${escapeRegex(familyStr)}$`, "i");
         }
 
-        if (req.query.isFeatured !== undefined) {
-            filter.isFeatured = req.query.isFeatured === "true";
+        if (req.query.isFeatured !== undefined && req.query.isFeatured !== "") {
+            filter.isFeatured = parseBooleanParam(req.query.isFeatured, "isFeatured");
         }
 
         if (req.query.minPrice !== undefined || req.query.maxPrice !== undefined) {
@@ -237,20 +241,39 @@ const adminListProducts = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = {};
 
-        if (req.query.search) {
-            const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
+        const adminSearch = parseSingleString(req.query.search, "search");
+        if (adminSearch) {
+            const regex = new RegExp(escapeRegex(adminSearch), "i");
             filter.$or = [{ name: regex }, { slug: regex }, { "variants.sku": regex }];
         }
 
-        if (req.query.category) {
-            if (!mongoose.Types.ObjectId.isValid(req.query.category)) {
+        if (req.query.category !== undefined && req.query.category !== "") {
+            const rawCat = parseSingleString(req.query.category, "category");
+            if (!mongoose.Types.ObjectId.isValid(rawCat)) {
                 throw new AppError("Invalid category filter", 400, "INVALID_ID");
             }
-            filter.category = req.query.category;
+            filter.category = rawCat;
         }
 
-        if (req.query.isActive !== undefined) {
-            filter.isActive = req.query.isActive === "true";
+        if (req.query.isActive !== undefined && req.query.isActive !== "") {
+            filter.isActive = parseBooleanParam(req.query.isActive, "isActive");
+        }
+
+        if (req.query.stockStatus !== undefined && req.query.stockStatus !== "") {
+            const stockStatus = parseEnumParam(req.query.stockStatus, ["in", "low", "out"], "stockStatus");
+            if (stockStatus === "out") {
+                filter.variants = { $elemMatch: { stock: 0 } };
+            } else if (stockStatus === "low") {
+                filter.$and = [
+                    { variants: { $elemMatch: { stock: { $gt: 0, $lte: 5 } } } },
+                    { variants: { $not: { $elemMatch: { stock: 0 } } } }
+                ];
+            } else if (stockStatus === "in") {
+                filter.$and = [
+                    { "variants.0": { $exists: true } },
+                    { variants: { $not: { $elemMatch: { stock: { $lte: 5 } } } } }
+                ];
+            }
         }
 
         const [products, total] = await Promise.all([

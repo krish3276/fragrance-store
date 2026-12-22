@@ -186,6 +186,22 @@ export default function AdminContentPage() {
                 </div>
             )}
 
+            {isDirty && (
+                <div
+                    role="status"
+                    className="px-4 py-3 rounded-sm bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex flex-wrap items-center justify-between gap-3"
+                >
+                    <span>You have unsaved homepage content changes. Click Save before leaving this page.</span>
+                    <button
+                        type="submit"
+                        disabled={saving}
+                        className="px-3.5 py-1.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-55 text-[11px] font-semibold uppercase tracking-wider cursor-pointer transition-colors"
+                    >
+                        {saving ? "Saving..." : "Save Now"}
+                    </button>
+                </div>
+            )}
+
             <div className="bg-surface-container-lowest border border-outline-variant/80 rounded-sm p-4 flex flex-wrap items-center justify-between gap-3">
                 <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-on-surface cursor-pointer">
                     <input

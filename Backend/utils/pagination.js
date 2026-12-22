@@ -57,9 +57,48 @@ const resolveSort = (sortParam, sortMap, defaultKey) => {
  */
 const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/**
+ * Ensures a query parameter is a single string (rejects repeated/array params).
+ */
+const parseSingleString = (value, fieldName) => {
+    if (value === undefined) return undefined;
+    if (typeof value !== "string") {
+        throw new AppError(`${fieldName} must be a single string value`, 400, "VALIDATION_ERROR");
+    }
+    return value.trim();
+};
+
+/**
+ * Validates an optional single-string query parameter against an explicit allowlist.
+ */
+const parseEnumParam = (value, allowedValues, fieldName) => {
+    if (value === undefined) return undefined;
+    const str = parseSingleString(value, fieldName);
+    if (!str) return undefined;
+    if (!allowedValues.includes(str)) {
+        throw new AppError(`Invalid ${fieldName} filter`, 400, "VALIDATION_ERROR");
+    }
+    return str;
+};
+
+/**
+ * Validates an optional boolean query parameter ("true" | "false").
+ */
+const parseBooleanParam = (value, fieldName) => {
+    if (value === undefined) return undefined;
+    const str = parseSingleString(value, fieldName);
+    if (str !== "true" && str !== "false") {
+        throw new AppError(`${fieldName} must be true or false`, 400, "VALIDATION_ERROR");
+    }
+    return str === "true";
+};
+
 module.exports = {
     parsePagination,
     buildMeta,
     resolveSort,
-    escapeRegex
+    escapeRegex,
+    parseSingleString,
+    parseEnumParam,
+    parseBooleanParam
 };

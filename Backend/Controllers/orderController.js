@@ -8,7 +8,13 @@ const Counter = require("../Models/counter");
 const StoreSettings = require("../Models/storeSettings");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
-const { parsePagination, buildMeta, escapeRegex } = require("../utils/pagination");
+const {
+    parsePagination,
+    buildMeta,
+    escapeRegex,
+    parseSingleString,
+    parseEnumParam
+} = require("../utils/pagination");
 const { runInTransaction } = require("../utils/transaction");
 const { calculateCouponDiscount } = require("../utils/coupon");
 const { restoreOrderReservations, cancelOrderTransaction } = require("../services/refundService");
@@ -452,8 +458,12 @@ const getMyOrders = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = { user: req.userId };
 
-        if (req.query.orderStatus) {
-            filter.orderStatus = req.query.orderStatus;
+        if (req.query.orderStatus !== undefined && req.query.orderStatus !== "") {
+            filter.orderStatus = parseEnumParam(
+                req.query.orderStatus,
+                ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"],
+                "orderStatus"
+            );
         }
 
         const [orders, total] = await Promise.all([
@@ -538,17 +548,37 @@ const adminListOrders = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = {};
 
-        if (req.query.orderStatus) filter.orderStatus = req.query.orderStatus;
-        if (req.query.paymentStatus) filter.paymentStatus = req.query.paymentStatus;
-        if (req.query.paymentMethod) filter.paymentMethod = req.query.paymentMethod;
-        if (req.query.userId) {
-            if (!mongoose.Types.ObjectId.isValid(req.query.userId)) {
+        if (req.query.orderStatus !== undefined && req.query.orderStatus !== "") {
+            filter.orderStatus = parseEnumParam(
+                req.query.orderStatus,
+                ["Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"],
+                "orderStatus"
+            );
+        }
+        if (req.query.paymentStatus !== undefined && req.query.paymentStatus !== "") {
+            filter.paymentStatus = parseEnumParam(
+                req.query.paymentStatus,
+                ["Pending", "Paid", "Failed", "Refunded"],
+                "paymentStatus"
+            );
+        }
+        if (req.query.paymentMethod !== undefined && req.query.paymentMethod !== "") {
+            filter.paymentMethod = parseEnumParam(
+                req.query.paymentMethod,
+                ["COD", "Razorpay"],
+                "paymentMethod"
+            );
+        }
+        if (req.query.userId !== undefined && req.query.userId !== "") {
+            const rawUserId = parseSingleString(req.query.userId, "userId");
+            if (!mongoose.Types.ObjectId.isValid(rawUserId)) {
                 throw new AppError("Invalid userId filter", 400, "INVALID_ID");
             }
-            filter.user = req.query.userId;
+            filter.user = rawUserId;
         }
-        if (req.query.search) {
-            const regex = new RegExp(escapeRegex(String(req.query.search).trim()), "i");
+        const searchStr = parseSingleString(req.query.search, "search");
+        if (searchStr) {
+            const regex = new RegExp(escapeRegex(searchStr), "i");
             filter.$or = [
                 { orderNumber: regex },
                 { "shippingAddress.fullName": regex },
