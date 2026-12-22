@@ -4,6 +4,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { CartProvider } from "./context/CartContext";
 import { WishlistProvider } from "./context/WishlistContext";
 import Layout from "./components/Layout";
+import ErrorBoundary from "./components/ErrorBoundary";
 import HomePage from "./pages/HomePage";
 import ShopPage from "./pages/ShopPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
@@ -107,8 +108,9 @@ export default function App() {
             <AuthProvider>
                 <CartProvider>
                     <WishlistProvider>
-                        <Suspense fallback={<RouteFallback />}>
-                            <Routes>
+                        <ErrorBoundary>
+                            <Suspense fallback={<RouteFallback />}>
+                                <Routes>
                             <Route
                                 path="/"
                                 element={
@@ -386,7 +388,8 @@ export default function App() {
                                 }
                             />
                             </Routes>
-                        </Suspense>
+                            </Suspense>
+                        </ErrorBoundary>
                     </WishlistProvider>
                 </CartProvider>
             </AuthProvider>

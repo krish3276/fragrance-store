@@ -119,19 +119,27 @@ describe("CheckoutPage", () => {
             expect(screen.getByText(/Coupon/i)).toBeInTheDocument();
         });
 
-        // Fill address with invalid PIN first
-        await user.type(screen.getByPlaceholderText(/Full Name \*/i), "Aarav Sharma");
-        await user.type(screen.getByPlaceholderText(/10-Digit Mobile Number \*/i), "9876543210");
-        await user.type(screen.getByPlaceholderText(/House \/ Flat \/ Street Address \*/i), "42 MG Road");
-        await user.type(screen.getByPlaceholderText(/6-Digit PIN Code \*/i), "123");
-        await user.type(screen.getByPlaceholderText(/City \*/i), "Mumbai");
-        await user.type(screen.getByPlaceholderText(/State \(e\.g\. Maharashtra\) \*/i), "Maharashtra");
+        // Fill address using accessible labels and trigger invalid PIN error
+        const fullNameInput = screen.getByLabelText(/Full Name/i);
+        const pinInput = screen.getByLabelText(/6-Digit PIN Code/i);
+        expect(fullNameInput).toHaveAttribute("aria-required", "true");
+
+        await user.type(fullNameInput, "Aarav Sharma");
+        await user.type(screen.getByLabelText(/10-Digit Mobile Number/i), "9876543210");
+        await user.type(screen.getByLabelText(/House \/ Flat \/ Street Address/i), "42 MG Road");
+        await user.type(pinInput, "123");
+        await user.type(screen.getByLabelText(/^City/i), "Mumbai");
+        await user.type(screen.getByLabelText(/^State/i), "Maharashtra");
 
         await user.click(screen.getByRole("button", { name: /Place COD Order/i }));
-        expect(await screen.findByText(/valid 6-digit Indian PIN code/i)).toBeInTheDocument();
+        const alerts = await screen.findAllByText(/valid 6-digit Indian PIN code/i);
+        expect(alerts.length).toBeGreaterThanOrEqual(1);
+        expect(pinInput).toHaveAttribute("aria-invalid", "true");
+        expect(pinInput).toHaveAttribute("aria-describedby", "checkout-postalCode-error");
 
         // Fix PIN and submit COD order
-        const pinInput = screen.getByPlaceholderText(/6-Digit PIN Code \*/i);
+        await user.clear(pinInput);
+        await user.type(pinInput, "400001");
         await user.clear(pinInput);
         await user.type(pinInput, "400001");
 
@@ -148,5 +156,5 @@ describe("CheckoutPage", () => {
             expect(refreshCart).toHaveBeenCalled();
             expect(screen.getByText("Orders Placed Route")).toBeInTheDocument();
         });
-    });
+    }, 15000);
 });

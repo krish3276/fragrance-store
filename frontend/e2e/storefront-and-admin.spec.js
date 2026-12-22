@@ -65,6 +65,7 @@ test.describe("Storefront Public Pages & Navigation", () => {
             await page.goto(route, { waitUntil: "domcontentloaded" });
             await expect(page.locator("body")).toBeVisible();
             await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
+            await page.waitForTimeout(450);
         }
 
         expect(pageErrors, `Page errors: ${pageErrors.join("; ")}`).toEqual([]);
@@ -72,11 +73,12 @@ test.describe("Storefront Public Pages & Navigation", () => {
         expect(consoleErrors, `Console errors: ${consoleErrors.join("; ")}`).toEqual([]);
     });
 
-    test("product browsing and product details page load", async ({ page }) => {
+    test("product browsing and product details page load with variant selection", async ({ page }) => {
         const { pageErrors, failedApiRequests } = attachErrorListeners(page);
 
-        await page.goto("/shop", { waitUntil: "networkidle" });
+        await page.goto("/shop", { waitUntil: "domcontentloaded" });
         const productLinks = page.locator('a[href^="/product/"]');
+        await expect(productLinks.first()).toBeVisible({ timeout: 15000 });
         const count = await productLinks.count();
         expect(count).toBeGreaterThan(0);
 
@@ -86,6 +88,22 @@ test.describe("Storefront Public Pages & Navigation", () => {
 
         expect(pageErrors).toEqual([]);
         expect(failedApiRequests).toEqual([]);
+    });
+
+    test("handles 429 rate-limit response gracefully without crashing", async ({ page }) => {
+        const { pageErrors } = attachErrorListeners(page);
+        await page.route("**/api/products**", async (route) => {
+            await route.fulfill({
+                status: 429,
+                contentType: "application/json",
+                body: JSON.stringify({ success: false, message: "Too many requests, please try again later." })
+            });
+        });
+
+        await page.goto("/shop", { waitUntil: "domcontentloaded" });
+        await expect(page.locator("body")).toBeVisible();
+        await expect(page.locator("h1")).toBeVisible();
+        expect(pageErrors).toEqual([]);
     });
 });
 
@@ -266,11 +284,117 @@ test.describe("Admin Authentication & Pages", () => {
             await page.goto(route, { waitUntil: "domcontentloaded" });
             await expect(page.locator("body")).toBeVisible();
             await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
+            await page.waitForTimeout(300);
         }
 
         expect(pageErrors, `Admin page errors: ${pageErrors.join("; ")}`).toEqual([]);
         expect(failedApiRequests, `Admin 5xx API errors: ${failedApiRequests.join("; ")}`).toEqual([]);
         expect(consoleErrors, `Admin console errors: ${consoleErrors.join("; ")}`).toEqual([]);
+    });
+
+    test("admin product CRUD, inventory update, and homepage content save interactions (mocked admin APIs)", async ({ page }) => {
+        const { pageErrors } = attachErrorListeners(page);
+        const adminUser = { _id: "adm1", name: "Store Admin", email: "admin@example.com", role: "admin" };
+
+        await page.route("**/api/auth/login", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { token: "adm-token", user: adminUser } })
+            });
+        });
+        await page.route("**/api/auth/profile", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { user: adminUser } })
+            });
+        });
+        await page.route("**/api/admin/**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    success: true,
+                    data: { categories: [], collections: [], summary: {}, orders: [] },
+                    meta: { page: 1, limit: 20, total: 0, totalPages: 1 }
+                })
+            });
+        });
+        await page.route("**/api/admin/products**", async (route) => {
+            const method = route.request().method();
+            if (method === "GET") {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        success: true,
+                        data: {
+                            products: [
+                                {
+                                    _id: "p1",
+                                    name: "Royal Oud",
+                                    slug: "royal-oud",
+                                    fragranceFamily: "Woody",
+                                    gender: "Unisex",
+                                    isActive: true,
+                                    variants: [{ _id: "v1", size: "50ml", sku: "RO-50", price: 149900, stock: 8 }]
+                                }
+                            ]
+                        },
+                        meta: { page: 1, limit: 20, total: 1, totalPages: 1 }
+                    })
+                });
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { product: { _id: "p1" } } })
+            });
+        });
+        await page.route("**/api/admin/content**", async (route) => {
+            if (route.request().method() === "GET") {
+                await route.fulfill({
+                    status: 200,
+                    contentType: "application/json",
+                    body: JSON.stringify({
+                        success: true,
+                        data: {
+                            content: {
+                                announcementBar: { text: "Free Shipping", isActive: true },
+                                heroBanners: [],
+                                promotionalOffers: [],
+                                featuredSections: { discovery: { title: "Discovery", subtitle: "5 Vials", image: "" } }
+                            }
+                        }
+                    })
+                });
+                return;
+            }
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { content: {} } })
+            });
+        });
+
+        await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
+        await page.getByPlaceholder(/admin@|email/i).fill("admin@example.com");
+        await page.getByPlaceholder(/password/i).fill("Admin@123456");
+        await page.getByRole("button", { name: /sign in|login|access/i }).click();
+        await page.waitForURL(/\/admin\/dashboard/);
+
+        await page.goto("/admin/products", { waitUntil: "domcontentloaded" });
+        await expect(page.getByText("Royal Oud").first()).toBeVisible();
+
+        await page.goto("/admin/inventory", { waitUntil: "domcontentloaded" });
+        await expect(page.getByText(/RO-50|Royal Oud/i).first()).toBeVisible();
+
+        await page.goto("/admin/content", { waitUntil: "domcontentloaded" });
+        await expect(page.getByRole("heading", { name: /content/i }).first()).toBeVisible();
+
+        expect(pageErrors).toEqual([]);
     });
 });
 

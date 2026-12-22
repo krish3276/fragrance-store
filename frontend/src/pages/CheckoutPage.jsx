@@ -55,6 +55,7 @@ export default function CheckoutPage() {
 
     const [placingOrder, setPlacingOrder] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
 
     useEffect(() => {
         if (!user) return;
@@ -196,21 +197,36 @@ export default function CheckoutPage() {
             }
         }
 
+        const nextErrors = {};
         const phoneClean = newAddress.phone.replace(/\D/g, "");
+        if (!newAddress.fullName.trim()) {
+            nextErrors.fullName = "Please enter the recipient's full name.";
+        }
         if (!/^\d{10}$/.test(phoneClean)) {
-            throw new Error("Please enter a valid 10-digit Indian mobile number.");
+            nextErrors.phone = "Please enter a valid 10-digit Indian mobile number.";
+        }
+        if (!newAddress.addressLine1.trim()) {
+            nextErrors.addressLine1 = "Please enter the house, flat, or street address.";
+        }
+        if (!newAddress.city.trim()) {
+            nextErrors.city = "Please enter the city.";
+        }
+        if (!newAddress.state.trim()) {
+            nextErrors.state = "Please enter the state.";
         }
         if (!/^\d{6}$/.test(newAddress.postalCode.trim())) {
-            throw new Error("Please enter a valid 6-digit Indian PIN code.");
+            nextErrors.postalCode = "Please enter a valid 6-digit Indian PIN code.";
         }
-        if (
-            !newAddress.fullName.trim() ||
-            !newAddress.addressLine1.trim() ||
-            !newAddress.city.trim() ||
-            !newAddress.state.trim()
-        ) {
-            throw new Error("Please fill in all required shipping address fields.");
+
+        if (Object.keys(nextErrors).length > 0) {
+            setFieldErrors(nextErrors);
+            const firstMessage =
+                nextErrors.phone ||
+                nextErrors.postalCode ||
+                "Please fill in all required shipping address fields.";
+            throw new Error(firstMessage);
         }
+        setFieldErrors({});
 
         const payload = {
             fullName: newAddress.fullName.trim(),
@@ -355,7 +371,10 @@ export default function CheckoutPage() {
                 </div>
 
                 {errorMessage && (
-                    <div className="mb-6 px-4 py-3 rounded-sm bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-xs sm:text-sm font-medium">
+                    <div
+                        role="alert"
+                        className="mb-6 px-4 py-3 rounded-sm bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-xs sm:text-sm font-medium"
+                    >
                         {errorMessage}
                     </div>
                 )}
@@ -421,64 +440,208 @@ export default function CheckoutPage() {
 
                             {(selectedAddressId === "new" || addresses.length === 0) && (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 items-start gap-4 pt-2 border-t border-outline-variant/60">
-                                    <input
-                                        type="text"
-                                        placeholder="Full Name *"
-                                        value={newAddress.fullName}
-                                        onChange={(e) => setNewAddress({ ...newAddress, fullName: e.target.value })}
-                                        className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
-                                    <input
-                                        type="tel"
-                                        placeholder="10-Digit Mobile Number *"
-                                        value={newAddress.phone}
-                                        onChange={(e) => setNewAddress({ ...newAddress, phone: e.target.value })}
-                                        className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
-                                    <input
-                                        type="text"
-                                        placeholder="House / Flat / Street Address *"
-                                        value={newAddress.addressLine1}
-                                        onChange={(e) => setNewAddress({ ...newAddress, addressLine1: e.target.value })}
-                                        className="sm:col-span-2 px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
-                                    <input
-                                        type="text"
-                                        placeholder="Landmark / Apartment (Optional)"
-                                        value={newAddress.addressLine2}
-                                        onChange={(e) => setNewAddress({ ...newAddress, addressLine2: e.target.value })}
-                                        className="sm:col-span-2 px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
-                                    <input
-                                        type="text"
-                                        placeholder="City *"
-                                        value={newAddress.city}
-                                        onChange={(e) => setNewAddress({ ...newAddress, city: e.target.value })}
-                                        className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
-                                    <input
-                                        type="text"
-                                        placeholder="State (e.g. Maharashtra) *"
-                                        value={newAddress.state}
-                                        onChange={(e) => setNewAddress({ ...newAddress, state: e.target.value })}
-                                        className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
-                                    />
                                     <div className="flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-fullName"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            Full Name <span className="text-[#991B1B]">*</span>
+                                        </label>
                                         <input
+                                            id="checkout-fullName"
+                                            type="text"
+                                            required
+                                            aria-required="true"
+                                            aria-invalid={Boolean(fieldErrors.fullName)}
+                                            aria-describedby={fieldErrors.fullName ? "checkout-fullName-error" : undefined}
+                                            placeholder="Full Name *"
+                                            value={newAddress.fullName}
+                                            onChange={(e) => {
+                                                setNewAddress({ ...newAddress, fullName: e.target.value });
+                                                if (fieldErrors.fullName) setFieldErrors({ ...fieldErrors, fullName: "" });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
+                                        />
+                                        {fieldErrors.fullName && (
+                                            <span id="checkout-fullName-error" role="alert" className="text-[11px] text-[#991B1B]">
+                                                {fieldErrors.fullName}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-phone"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            10-Digit Mobile Number <span className="text-[#991B1B]">*</span>
+                                        </label>
+                                        <input
+                                            id="checkout-phone"
+                                            type="tel"
+                                            required
+                                            aria-required="true"
+                                            aria-invalid={Boolean(fieldErrors.phone)}
+                                            aria-describedby={fieldErrors.phone ? "checkout-phone-error" : undefined}
+                                            placeholder="10-Digit Mobile Number *"
+                                            value={newAddress.phone}
+                                            onChange={(e) => {
+                                                setNewAddress({ ...newAddress, phone: e.target.value });
+                                                if (fieldErrors.phone) setFieldErrors({ ...fieldErrors, phone: "" });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
+                                        />
+                                        {fieldErrors.phone && (
+                                            <span id="checkout-phone-error" role="alert" className="text-[11px] text-[#991B1B]">
+                                                {fieldErrors.phone}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="sm:col-span-2 flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-addressLine1"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            House / Flat / Street Address <span className="text-[#991B1B]">*</span>
+                                        </label>
+                                        <input
+                                            id="checkout-addressLine1"
+                                            type="text"
+                                            required
+                                            aria-required="true"
+                                            aria-invalid={Boolean(fieldErrors.addressLine1)}
+                                            aria-describedby={fieldErrors.addressLine1 ? "checkout-addressLine1-error" : undefined}
+                                            placeholder="House / Flat / Street Address *"
+                                            value={newAddress.addressLine1}
+                                            onChange={(e) => {
+                                                setNewAddress({ ...newAddress, addressLine1: e.target.value });
+                                                if (fieldErrors.addressLine1) setFieldErrors({ ...fieldErrors, addressLine1: "" });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
+                                        />
+                                        {fieldErrors.addressLine1 && (
+                                            <span id="checkout-addressLine1-error" role="alert" className="text-[11px] text-[#991B1B]">
+                                                {fieldErrors.addressLine1}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="sm:col-span-2 flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-addressLine2"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            Landmark / Apartment <span className="text-on-surface-variant">(Optional)</span>
+                                        </label>
+                                        <input
+                                            id="checkout-addressLine2"
+                                            type="text"
+                                            placeholder="Landmark / Apartment (Optional)"
+                                            value={newAddress.addressLine2}
+                                            onChange={(e) => setNewAddress({ ...newAddress, addressLine2: e.target.value })}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
+                                        />
+                                    </div>
+
+                                    <div className="flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-city"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            City <span className="text-[#991B1B]">*</span>
+                                        </label>
+                                        <input
+                                            id="checkout-city"
+                                            type="text"
+                                            required
+                                            aria-required="true"
+                                            aria-invalid={Boolean(fieldErrors.city)}
+                                            aria-describedby={fieldErrors.city ? "checkout-city-error" : undefined}
+                                            placeholder="City *"
+                                            value={newAddress.city}
+                                            onChange={(e) => {
+                                                setNewAddress({ ...newAddress, city: e.target.value });
+                                                if (fieldErrors.city) setFieldErrors({ ...fieldErrors, city: "" });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
+                                        />
+                                        {fieldErrors.city && (
+                                            <span id="checkout-city-error" role="alert" className="text-[11px] text-[#991B1B]">
+                                                {fieldErrors.city}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-state"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            State <span className="text-[#991B1B]">*</span>
+                                        </label>
+                                        <input
+                                            id="checkout-state"
+                                            type="text"
+                                            required
+                                            aria-required="true"
+                                            aria-invalid={Boolean(fieldErrors.state)}
+                                            aria-describedby={fieldErrors.state ? "checkout-state-error" : undefined}
+                                            placeholder="State (e.g. Maharashtra) *"
+                                            value={newAddress.state}
+                                            onChange={(e) => {
+                                                setNewAddress({ ...newAddress, state: e.target.value });
+                                                if (fieldErrors.state) setFieldErrors({ ...fieldErrors, state: "" });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
+                                        />
+                                        {fieldErrors.state && (
+                                            <span id="checkout-state-error" role="alert" className="text-[11px] text-[#991B1B]">
+                                                {fieldErrors.state}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-postalCode"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            6-Digit PIN Code <span className="text-[#991B1B]">*</span>
+                                        </label>
+                                        <input
+                                            id="checkout-postalCode"
                                             type="text"
                                             maxLength={6}
+                                            required
+                                            aria-required="true"
+                                            aria-invalid={Boolean(fieldErrors.postalCode || pincodeInfo.isError)}
+                                            aria-describedby={
+                                                fieldErrors.postalCode
+                                                    ? "checkout-postalCode-error"
+                                                    : pincodeInfo.text
+                                                      ? "checkout-postalCode-info"
+                                                      : undefined
+                                            }
                                             placeholder="6-Digit PIN Code *"
                                             value={newAddress.postalCode}
-                                            onChange={(e) =>
+                                            onChange={(e) => {
                                                 setNewAddress({
                                                     ...newAddress,
                                                     postalCode: e.target.value.replace(/\D/g, "")
-                                                })
-                                            }
-                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus:border-champagne-gold"
+                                                });
+                                                if (fieldErrors.postalCode) setFieldErrors({ ...fieldErrors, postalCode: "" });
+                                            }}
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-champagne-gold focus:border-champagne-gold"
                                         />
+                                        {fieldErrors.postalCode && (
+                                            <span id="checkout-postalCode-error" role="alert" className="text-[11px] text-[#991B1B]">
+                                                {fieldErrors.postalCode}
+                                            </span>
+                                        )}
                                         {pincodeInfo.text && (
                                             <span
+                                                id="checkout-postalCode-info"
                                                 className={`text-[11px] ${
                                                     pincodeInfo.isError
                                                         ? "text-[#991B1B]"
@@ -489,12 +652,22 @@ export default function CheckoutPage() {
                                             </span>
                                         )}
                                     </div>
-                                    <input
-                                        type="text"
-                                        disabled
-                                        value="India"
-                                        className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface-container-low text-sm text-on-surface-variant"
-                                    />
+
+                                    <div className="flex flex-col gap-1">
+                                        <label
+                                            htmlFor="checkout-country"
+                                            className="font-label text-[11px] font-medium text-on-surface"
+                                        >
+                                            Country
+                                        </label>
+                                        <input
+                                            id="checkout-country"
+                                            type="text"
+                                            disabled
+                                            value="India"
+                                            className="px-3.5 py-2.5 rounded-sm border border-outline-variant bg-surface-container-low text-sm text-on-surface-variant"
+                                        />
+                                    </div>
                                     <label className="sm:col-span-2 inline-flex items-center gap-2 text-xs text-on-surface-variant cursor-pointer">
                                         <input
                                             type="checkbox"

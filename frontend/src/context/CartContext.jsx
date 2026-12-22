@@ -5,29 +5,45 @@ import { useAuth } from "./AuthContext";
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
-    const { user } = useAuth();
+    const { user, logout } = useAuth();
     const [items, setItems] = useState([]);
     const [subtotal, setSubtotal] = useState(0);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
     const [drawerOpen, setDrawerOpen] = useState(false);
 
     const refreshCart = useCallback(async () => {
         if (!user) {
             setItems([]);
             setSubtotal(0);
+            setError("");
             return;
         }
         setLoading(true);
+        setError("");
         try {
             const res = await API.get("/cart");
             setItems(res.data?.data?.items || []);
             setSubtotal(res.data?.data?.subtotal || 0);
-        } catch {
-            // Keep silent on background hydration failure
+            setError("");
+        } catch (err) {
+            if (err?.response?.status === 401) {
+                setItems([]);
+                setSubtotal(0);
+                setError("");
+                if (typeof logout === "function") {
+                    logout();
+                }
+                return;
+            }
+            setError(
+                err?.response?.data?.message ||
+                    "Unable to load your fragrance bag. Please try again."
+            );
         } finally {
             setLoading(false);
         }
-    }, [user]);
+    }, [user, logout]);
 
     useEffect(() => {
         refreshCart();
@@ -42,10 +58,13 @@ export function CartProvider({ children }) {
                 subtotal,
                 itemCount,
                 loading,
+                error,
                 drawerOpen,
                 openDrawer: () => setDrawerOpen(true),
                 closeDrawer: () => setDrawerOpen(false),
                 refreshCart,
+                retryCart: refreshCart,
+                clearError: () => setError(""),
                 setItems,
                 setSubtotal
             }}

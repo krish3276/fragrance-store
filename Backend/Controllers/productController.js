@@ -6,6 +6,7 @@ const Collection = require("../Models/collection");
 const Review = require("../Models/review");
 const StockAlert = require("../Models/stockAlert");
 const AppError = require("../utils/AppError");
+const { sanitizeMediaUrlArray } = require("../utils/mediaValidation");
 const { sendSuccess } = require("../utils/apiResponse");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
 const {
@@ -391,6 +392,8 @@ const createProduct = async (req, res, next) => {
             };
         });
 
+        const sanitizedImages = sanitizeMediaUrlArray(images, "images") || [];
+
         const product = await Product.create({
             name: String(name).trim(),
             slug: String(slug).trim().toLowerCase(),
@@ -402,7 +405,7 @@ const createProduct = async (req, res, next) => {
             topNotes: Array.isArray(topNotes) ? topNotes : [],
             middleNotes: Array.isArray(middleNotes) ? middleNotes : [],
             baseNotes: Array.isArray(baseNotes) ? baseNotes : [],
-            images: Array.isArray(images) ? images : [],
+            images: sanitizedImages,
             variants: sanitizedVariants,
             isFeatured: Boolean(isFeatured),
             isActive: isActive !== undefined ? Boolean(isActive) : true
@@ -452,7 +455,10 @@ const updateProduct = async (req, res, next) => {
 
         for (const field of updatableFields) {
             if (req.body[field] !== undefined) {
-                existingProduct[field] = req.body[field];
+                existingProduct[field] =
+                    field === "images"
+                        ? sanitizeMediaUrlArray(req.body.images, "images")
+                        : req.body[field];
             }
         }
 

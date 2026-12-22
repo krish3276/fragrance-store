@@ -5,6 +5,7 @@ const StoreSettings = require("../Models/storeSettings");
 const ContactMessage = require("../Models/contactMessage");
 const NewsletterSubscriber = require("../Models/newsletterSubscriber");
 const AppError = require("../utils/AppError");
+const { validateMediaUrl } = require("../utils/mediaValidation");
 const { sendSuccess } = require("../utils/apiResponse");
 const { parsePagination, buildMeta } = require("../utils/pagination");
 const { sendEmail, validateEmailWithMx } = require("../utils/email");
@@ -153,7 +154,7 @@ const adminUpdateContent = async (req, res, next) => {
                     );
                 }
                 validateSafeLink(b.ctaLink, `heroBanners[${idx}].ctaLink`);
-                if (image) validateSafeLink(image, `heroBanners[${idx}].image`);
+                if (image) validateMediaUrl(image, `heroBanners[${idx}].image`);
 
                 const orderVal = Number(b.displayOrder);
                 return {
@@ -205,8 +206,8 @@ const adminUpdateContent = async (req, res, next) => {
                     throw new AppError(`promotionalOffers[${idx}].ctaLink is required`, 400, "VALIDATION_ERROR");
                 }
 
-                validateSafeLink(image, `promotionalOffers[${idx}].image`);
-                if (mobileImage) validateSafeLink(mobileImage, `promotionalOffers[${idx}].mobileImage`);
+                validateMediaUrl(image, `promotionalOffers[${idx}].image`);
+                if (mobileImage) validateMediaUrl(mobileImage, `promotionalOffers[${idx}].mobileImage`);
                 validateSafeLink(ctaLink, `promotionalOffers[${idx}].ctaLink`);
 
                 const orderVal = o.displayOrder !== undefined ? Number(o.displayOrder) : idx;
@@ -237,7 +238,7 @@ const adminUpdateContent = async (req, res, next) => {
             const sections = req.body.featuredSections || {};
             if (sections.discovery && typeof sections.discovery === "object") {
                 const disc = sections.discovery;
-                validateSafeLink(disc.image, "featuredSections.discovery.image");
+                validateMediaUrl(disc.image, "featuredSections.discovery.image");
                 validateSafeLink(disc.primaryCtaLink, "featuredSections.discovery.primaryCtaLink");
                 validateSafeLink(disc.secondaryCtaLink, "featuredSections.discovery.secondaryCtaLink");
             }

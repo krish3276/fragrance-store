@@ -40,7 +40,7 @@ const DUMMY_IMAGES = {
     cat2: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
     cat3: "https://luxaro.co.uk/cdn/shop/files/citrusy-fresh-style-designer-inspired-perfumes-luxaro-orange-lemon-elemi.jpg?v=1769199229&width=1024mily",
     cat4: "https://assets.myntassets.com/w_412,q_50,,dpr_3,fl_progressive,f_webp/assets/images/2026/OCTOBER/29/f34d55eceb2142e7a2bd59a18feda378.jpg",
-    cat5: "blob:https://gemini.google.com/8dc444e8-8efc-4105-89dc-cc4941e2f65f",
+    cat5: atelierCraftImg,
     cat6: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTypaSwN9ikxPALDJJTGNnAuBmQkvzab585n_3WjGfaCg&s=10",
     discovery: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
     boutique: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQnLhWvnXNX9ExN7gF3FOnUELD3uU_DslB3xrkQ02z-Ew&s=10",

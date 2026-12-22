@@ -29,14 +29,18 @@ function AuthProbe() {
 }
 
 function CartAndWishlistProbe() {
-    const { items, subtotal, itemCount } = useCart();
-    const { wishlistCount } = useWishlist();
+    const { items, subtotal, itemCount, error: cartError, retryCart } = useCart();
+    const { wishlistCount, error: wishlistError, retryWishlist } = useWishlist();
     return (
         <div>
             <span data-testid="cart-count">{itemCount}</span>
             <span data-testid="cart-subtotal">{subtotal}</span>
             <span data-testid="cart-items-len">{items.length}</span>
+            <span data-testid="cart-error">{cartError}</span>
             <span data-testid="wishlist-count">{wishlistCount}</span>
+            <span data-testid="wishlist-error">{wishlistError}</span>
+            <button onClick={retryCart}>Retry Cart</button>
+            <button onClick={retryWishlist}>Retry Wishlist</button>
         </div>
     );
 }
@@ -115,5 +119,92 @@ describe("AuthContext, CartContext & WishlistContext", () => {
         });
         expect(screen.getByTestId("auth-email")).toHaveTextContent("none");
         expect(localStorage.getItem("token")).toBeNull();
+    });
+
+    it("surfaces CartContext and WishlistContext errors and clears stale errors on retry", async () => {
+        localStorage.setItem("token", "test-jwt");
+        let failCart = true;
+        let failWishlist = true;
+
+        API.get.mockImplementation((url) => {
+            if (url === "/auth/profile") {
+                return Promise.resolve({ data: { data: { user: { _id: "u1", email: "client@gmail.com", role: "customer" } } } });
+            }
+            if (url === "/cart") {
+                if (failCart) {
+                    return Promise.reject({ response: { status: 500, data: { message: "Cart service unavailable" } } });
+                }
+                return Promise.resolve({ data: { data: { items: [], subtotal: 0 } } });
+            }
+            if (url === "/wishlist") {
+                if (failWishlist) {
+                    return Promise.reject({ response: { status: 500, data: { message: "Wishlist service unavailable" } } });
+                }
+                return Promise.resolve({ data: { data: { products: [{ _id: "p2", name: "Oud" }] } } });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        render(
+            <AuthProvider>
+                <CartProvider>
+                    <WishlistProvider>
+                        <CartAndWishlistProbe />
+                    </WishlistProvider>
+                </CartProvider>
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByTestId("cart-error")).toHaveTextContent("Cart service unavailable");
+            expect(screen.getByTestId("wishlist-error")).toHaveTextContent("Wishlist service unavailable");
+        });
+
+        failCart = false;
+        failWishlist = false;
+        const user = userEvent.setup();
+        await user.click(screen.getByText("Retry Cart"));
+        await user.click(screen.getByText("Retry Wishlist"));
+
+        await waitFor(() => {
+            expect(screen.getByTestId("cart-error")).toHaveTextContent("");
+            expect(screen.getByTestId("cart-count")).toHaveTextContent("0");
+            expect(screen.getByTestId("wishlist-error")).toHaveTextContent("");
+            expect(screen.getByTestId("wishlist-count")).toHaveTextContent("1");
+        });
+    });
+
+    it("logs out cleanly when CartContext receives 401 expired session", async () => {
+        localStorage.setItem("token", "test-jwt");
+        API.get.mockImplementation((url) => {
+            if (url === "/auth/profile") {
+                return Promise.resolve({ data: { data: { user: { _id: "u1", email: "client@gmail.com", role: "customer" } } } });
+            }
+            if (url === "/cart") {
+                return Promise.reject({ response: { status: 401, data: { message: "Token expired" } } });
+            }
+            if (url === "/wishlist") {
+                return Promise.resolve({ data: { data: { products: [] } } });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        render(
+            <AuthProvider>
+                <CartProvider>
+                    <WishlistProvider>
+                        <AuthProbe />
+                        <CartAndWishlistProbe />
+                    </WishlistProvider>
+                </CartProvider>
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByTestId("auth-loading")).toHaveTextContent("false");
+            expect(screen.getByTestId("auth-email")).toHaveTextContent("none");
+            expect(screen.getByTestId("cart-error")).toHaveTextContent("");
+            expect(localStorage.getItem("token")).toBeNull();
+        });
     });
 });

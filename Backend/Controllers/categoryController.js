@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Category = require("../Models/category");
 const Product = require("../Models/product");
 const AppError = require("../utils/AppError");
+const { validateMediaUrl } = require("../utils/mediaValidation");
 const { sendSuccess } = require("../utils/apiResponse");
 
 const listCategories = async (req, res, next) => {
@@ -58,11 +59,14 @@ const createCategory = async (req, res, next) => {
             throw new AppError("name and slug are required", 400, "VALIDATION_ERROR");
         }
 
+        const sanitizedImage =
+            image !== undefined ? validateMediaUrl(image, "image") : undefined;
+
         const category = await Category.create({
             name: String(name).trim(),
             slug: String(slug).trim().toLowerCase(),
             description: description !== undefined ? String(description).trim() : undefined,
-            image: image !== undefined ? String(image).trim() : undefined,
+            image: sanitizedImage || undefined,
             isActive: isActive !== undefined ? Boolean(isActive) : true
         });
 
@@ -87,7 +91,7 @@ const updateCategory = async (req, res, next) => {
         if (req.body.name !== undefined) updates.name = String(req.body.name).trim();
         if (req.body.slug !== undefined) updates.slug = String(req.body.slug).trim().toLowerCase();
         if (req.body.description !== undefined) updates.description = String(req.body.description).trim();
-        if (req.body.image !== undefined) updates.image = String(req.body.image).trim();
+        if (req.body.image !== undefined) updates.image = validateMediaUrl(req.body.image, "image");
         if (req.body.isActive !== undefined) updates.isActive = Boolean(req.body.isActive);
 
         const category = await Category.findByIdAndUpdate(
