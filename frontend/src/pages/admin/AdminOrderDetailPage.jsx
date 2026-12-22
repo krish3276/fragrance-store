@@ -147,12 +147,31 @@ export default function AdminOrderDetailPage() {
         setActionLoading(true);
         setActionFeedback({ type: "", text: "" });
         try {
-            await API.post(`/admin/orders/${order._id}/refund/retry`);
-            await fetchOrder();
-            setActionFeedback({
-                type: "success",
-                text: "Refund retry initiated. Order details refreshed."
-            });
+            const res = await API.post(`/admin/orders/${order._id}/refund/retry`);
+            const updatedOrder = res.data?.data?.order;
+            if (updatedOrder) {
+                setOrder(updatedOrder);
+            } else {
+                await fetchOrder();
+            }
+            const nextRefundStatus = updatedOrder?.paymentDetails?.refundStatus;
+            const failureReason = updatedOrder?.paymentDetails?.refundFailureReason;
+            if (nextRefundStatus === "Failed") {
+                setActionFeedback({
+                    type: "error",
+                    text: `Refund failed: ${failureReason || "Razorpay rejected the refund request."}`
+                });
+            } else if (nextRefundStatus === "Processed") {
+                setActionFeedback({
+                    type: "success",
+                    text: "Refund processed successfully."
+                });
+            } else {
+                setActionFeedback({
+                    type: "success",
+                    text: "Refund retry initiated. Order details refreshed."
+                });
+            }
         } catch (err) {
             setActionFeedback({
                 type: "error",
