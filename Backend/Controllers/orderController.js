@@ -362,7 +362,7 @@ const checkout = async (req, res, next) => {
                     }
 
                     const netMerchandise = Math.max(0, subtotal - discount);
-                    const shippingCharge = netMerchandise >= freeShippingThreshold ? 0 : defaultShippingCharge;
+                    const shippingCharge = netMerchandise > freeShippingThreshold ? 0 : defaultShippingCharge;
                     const totalAmount = netMerchandise + shippingCharge;
 
                     if (totalAmount > 0 && totalAmount < 100 && paymentMethod === "Razorpay") {

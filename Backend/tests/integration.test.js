@@ -1565,4 +1565,107 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
             }
         });
     });
+
+    describe("Phase 5.3B — Shipping Threshold Boundary Rules (₹999)", () => {
+        it("charges ₹49 at ₹998 and ₹999 net merchandise, ₹0 at ₹1,000, and evaluates threshold after discount", async () => {
+            await StoreSettings.updateOne(
+                { key: "global" },
+                { $set: { defaultShippingCharge: 4900, freeShippingThreshold: 99900, codEnabled: true } },
+                { upsert: true }
+            );
+
+            const cat = await Category.create({
+                name: "Ship Boundary Cat",
+                slug: `ship-boundary-cat-${Date.now()}`,
+                isActive: true
+            });
+            const prod = await Product.create({
+                name: "Ship Boundary Oud",
+                slug: `ship-boundary-oud-${Date.now()}`,
+                description: "Shipping boundary test fragrance.",
+                category: cat._id,
+                gender: "Unisex",
+                fragranceFamily: "Woody",
+                images: [],
+                variants: [
+                    { size: "10ml", sku: `SB-998-${Date.now()}`, price: 99800, stock: 10 },
+                    { size: "15ml", sku: `SB-999-${Date.now()}`, price: 99900, stock: 10 },
+                    { size: "20ml", sku: `SB-1000-${Date.now()}`, price: 100000, stock: 10 },
+                    { size: "30ml", sku: `SB-1199-${Date.now()}`, price: 119900, stock: 10 }
+                ],
+                isActive: true
+            });
+
+            const coupon = await Coupon.create({
+                code: `SHIP200_${Date.now().toString().slice(-4)}`,
+                discountType: "fixed",
+                discountValue: 20000,
+                minimumOrderAmount: 0,
+                startDate: new Date(Date.now() - 60000),
+                expiryDate: new Date(Date.now() + 86400000),
+                perUserLimit: 5,
+                isActive: true
+            });
+
+            const customer = await User.create({
+                name: "Shipping Boundary Customer",
+                email: `ship.boundary.${Date.now()}@example.com`,
+                password: await bcrypt.hash("Pass@1234", 10),
+                role: "customer",
+                isActive: true
+            });
+            const token = signTestToken(customer);
+
+            const shippingAddress = {
+                fullName: "Shipping Tester",
+                phone: "9876543210",
+                addressLine1: "42 MG Road",
+                city: "Mumbai",
+                state: "Maharashtra",
+                postalCode: "400001",
+                country: "India"
+            };
+
+            const placeForVariant = async (variantIndex, couponCode) => {
+                await Cart.deleteMany({ user: customer._id });
+                const v = prod.variants[variantIndex];
+                const addRes = await apiRequest("/api/cart/items", {
+                    method: "POST",
+                    token,
+                    body: { productId: prod._id, variantId: v._id, quantity: 1 }
+                });
+                assert.equal(addRes.status, 200);
+                const checkoutRes = await apiRequest("/api/orders/checkout", {
+                    method: "POST",
+                    token,
+                    body: {
+                        shippingAddress,
+                        paymentMethod: "COD",
+                        ...(couponCode ? { couponCode } : {})
+                    }
+                });
+                assert.equal(checkoutRes.status, 201);
+                return checkoutRes.json.data.order;
+            };
+
+            const ord998 = await placeForVariant(0);
+            assert.equal(ord998.shippingCharge, 4900);
+            assert.equal(ord998.totalAmount, 104700);
+
+            const ord999 = await placeForVariant(1);
+            assert.equal(ord999.shippingCharge, 4900);
+            assert.equal(ord999.totalAmount, 104800);
+
+            const ord1000 = await placeForVariant(2);
+            assert.equal(ord1000.shippingCharge, 0);
+            assert.equal(ord1000.totalAmount, 100000);
+
+            // ₹1,199 - ₹200 discount = ₹999 net merchandise -> ₹49 shipping
+            const ordDiscounted999 = await placeForVariant(3, coupon.code);
+            assert.equal(ordDiscounted999.subtotal, 119900);
+            assert.equal(ordDiscounted999.discount, 20000);
+            assert.equal(ordDiscounted999.shippingCharge, 4900);
+            assert.equal(ordDiscounted999.totalAmount, 104800);
+        });
+    });
 });

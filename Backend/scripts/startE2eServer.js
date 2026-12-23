@@ -43,21 +43,21 @@ async function seedMinimalE2eFixtures() {
         { upsert: true }
     );
 
+    const category = await Category.findOneAndUpdate(
+        { slug: "e2e-eau-de-parfum" },
+        {
+            $setOnInsert: {
+                name: "Eau de Parfum",
+                slug: "e2e-eau-de-parfum",
+                description: "E2E test fixture category",
+                isActive: true
+            }
+        },
+        { upsert: true, returnDocument: "after" }
+    );
+
     const activeProducts = await Product.countDocuments({ isActive: true });
     if (activeProducts === 0) {
-        const category = await Category.findOneAndUpdate(
-            { slug: "e2e-eau-de-parfum" },
-            {
-                $setOnInsert: {
-                    name: "Eau de Parfum",
-                    slug: "e2e-eau-de-parfum",
-                    description: "E2E test fixture category",
-                    isActive: true
-                }
-            },
-            { upsert: true, returnDocument: "after" }
-        );
-
         await Product.findOneAndUpdate(
             { slug: "e2e-royal-oud" },
             {
@@ -79,6 +79,28 @@ async function seedMinimalE2eFixtures() {
             { upsert: true, returnDocument: "after" }
         );
     }
+
+    // Ensure the homepage & navbar Discovery Set fixture exists in perfume_store_test
+    await Product.findOneAndUpdate(
+        { slug: "atelier-discovery-set" },
+        {
+            $setOnInsert: {
+                name: "Atelier Discovery Set",
+                slug: "atelier-discovery-set",
+                description: "Five 2ml signature Aurelia extracts for E2E storefront verification.",
+                category: category._id,
+                gender: "Unisex",
+                fragranceFamily: "Woody",
+                images: [],
+                variants: [
+                    { size: "5 x 2ml", sku: "E2E-ADS-5X2", price: 49900, stock: 25 }
+                ],
+                isFeatured: false,
+                isActive: true
+            }
+        },
+        { upsert: true, returnDocument: "after" }
+    );
 
     const e2eAdminEmail = (process.env.E2E_ADMIN_EMAIL || "").trim().toLowerCase();
     const e2eAdminPassword = (process.env.E2E_ADMIN_PASSWORD || "").trim();

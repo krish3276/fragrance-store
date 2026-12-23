@@ -156,7 +156,7 @@ export default function CheckoutPage() {
     const defaultShipping = settings.defaultShippingCharge ?? 4900;
     const discount = appliedCoupon?.discount || 0;
     const netMerchandise = Math.max(0, subtotal - discount);
-    const shippingCharge = items.length === 0 ? 0 : netMerchandise >= threshold ? 0 : defaultShipping;
+    const shippingCharge = items.length === 0 ? 0 : netMerchandise > threshold ? 0 : defaultShipping;
     const totalAmount = netMerchandise + shippingCharge;
 
     const applyCouponByCode = async (rawCode) => {

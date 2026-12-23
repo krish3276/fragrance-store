@@ -219,4 +219,80 @@ describe("CheckoutPage", () => {
             expect(API.post).toHaveBeenCalledWith("/orders/checkout", expect.any(Object));
         });
     }, 15000);
+
+    it("charges ₹49 shipping at ₹998 and ₹999 net merchandise, and Free shipping at ₹1,000 (including after discount)", async () => {
+        const user = userEvent.setup();
+        mockUseAuth.mockReturnValue({
+            user: { _id: "u1", name: "Aarav", email: "aarav@example.com", phone: "9876543210" }
+        });
+
+        API.get.mockImplementation((url) => {
+            if (url === "/users/addresses") {
+                return Promise.resolve({ data: { data: { addresses: [] } } });
+            }
+            if (url === "/storefront/settings") {
+                return Promise.resolve({
+                    data: { data: { settings: { freeShippingThreshold: 99900, defaultShippingCharge: 4900 } } }
+                });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        const renderWithSubtotal = (subtotalPaise) => {
+            mockUseCart.mockReturnValue({
+                items: [
+                    {
+                        productId: "p1",
+                        variantId: "v1",
+                        productName: "Boundary Oud",
+                        size: "50ml",
+                        unitPrice: subtotalPaise,
+                        quantity: 1,
+                        totalPrice: subtotalPaise,
+                        image: ""
+                    }
+                ],
+                subtotal: subtotalPaise,
+                refreshCart: vi.fn().mockResolvedValue(undefined)
+            });
+            return render(
+                <MemoryRouter initialEntries={["/checkout"]}>
+                    <CheckoutPage />
+                </MemoryRouter>
+            );
+        };
+
+        // 1. ₹998 -> ₹49 shipping
+        const r1 = renderWithSubtotal(99800);
+        expect(screen.getByText("₹49")).toBeInTheDocument();
+        r1.unmount();
+
+        // 2. ₹999 -> ₹49 shipping (strictly > ₹999 required for Free)
+        const r2 = renderWithSubtotal(99900);
+        expect(screen.getByText("₹49")).toBeInTheDocument();
+        r2.unmount();
+
+        // 3. ₹1,000 -> Free shipping
+        const r3 = renderWithSubtotal(100000);
+        expect(screen.getByText("Free")).toBeInTheDocument();
+        r3.unmount();
+
+        // 4. ₹1,199 with ₹200 discount -> net ₹999 -> ₹49 shipping
+        API.post.mockImplementation((url) => {
+            if (url === "/coupons/validate") {
+                return Promise.resolve({
+                    data: { data: { code: "SHIP200", discount: 20000 } }
+                });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+        const r4 = renderWithSubtotal(119900);
+        expect(screen.getByText("Free")).toBeInTheDocument();
+        await user.type(screen.getByPlaceholderText(/coupon code/i), "SHIP200");
+        await user.click(screen.getByRole("button", { name: /^Apply$/i }));
+        await waitFor(() => {
+            expect(screen.getByText("₹49")).toBeInTheDocument();
+        });
+        r4.unmount();
+    });
 });
