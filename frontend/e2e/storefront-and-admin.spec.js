@@ -65,7 +65,6 @@ test.describe("Storefront Public Pages & Navigation", () => {
             await page.goto(route, { waitUntil: "domcontentloaded" });
             await expect(page.locator("body")).toBeVisible();
             await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
-            await page.waitForTimeout(450);
         }
 
         expect(pageErrors, `Page errors: ${pageErrors.join("; ")}`).toEqual([]);
@@ -234,7 +233,8 @@ test.describe("Customer Auth, Cart & Mocked Checkout Flow", () => {
         await page.waitForURL((url) => !url.pathname.includes("/login"));
 
         // Add to cart from shop
-        await page.goto("/shop", { waitUntil: "networkidle" });
+        await page.goto("/shop", { waitUntil: "domcontentloaded" });
+        await expect(page.locator("h1")).toBeVisible({ timeout: 15000 });
         const addBtn = page.getByRole("button", { name: /add to bag/i }).first();
         if (await addBtn.isVisible()) {
             await addBtn.click();
@@ -250,8 +250,8 @@ test.describe("Customer Auth, Cart & Mocked Checkout Flow", () => {
         }
 
         // Checkout page
-        await page.goto("/checkout", { waitUntil: "networkidle" });
-        await expect(page.getByRole("heading", { name: /checkout/i })).toBeVisible();
+        await page.goto("/checkout", { waitUntil: "domcontentloaded" });
+        await expect(page.getByRole("heading", { name: /checkout/i })).toBeVisible({ timeout: 15000 });
 
         await page.getByPlaceholder(/Full Name \*/i).fill("E2E Tester");
         await page.getByPlaceholder(/10-Digit Mobile Number \*/i).fill("9876543210");
@@ -270,12 +270,16 @@ test.describe("Customer Auth, Cart & Mocked Checkout Flow", () => {
 
 test.describe("Admin Authentication & Pages", () => {
     test("admin can sign in and load all admin routes without runtime or 5xx errors", async ({ page }) => {
+        const adminEmail = (globalThis.process?.env?.E2E_ADMIN_EMAIL || "").trim();
+        const adminPassword = (globalThis.process?.env?.E2E_ADMIN_PASSWORD || "").trim();
+        test.skip(!adminEmail || !adminPassword, "E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD must be set for live admin E2E");
+
         test.setTimeout(120000);
         const { consoleErrors, pageErrors, failedApiRequests } = attachErrorListeners(page);
 
         await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
-        await page.getByPlaceholder(/admin@|email/i).fill("admin@example.com");
-        await page.getByPlaceholder(/password/i).fill("Admin@123456");
+        await page.getByPlaceholder(/admin@|email/i).fill(adminEmail);
+        await page.getByPlaceholder(/password/i).fill(adminPassword);
         await page.getByRole("button", { name: /sign in|login|access/i }).click();
 
         await page.waitForURL(/\/admin\/dashboard/);
@@ -284,7 +288,6 @@ test.describe("Admin Authentication & Pages", () => {
             await page.goto(route, { waitUntil: "domcontentloaded" });
             await expect(page.locator("body")).toBeVisible();
             await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
-            await page.waitForTimeout(300);
         }
 
         expect(pageErrors, `Admin page errors: ${pageErrors.join("; ")}`).toEqual([]);
@@ -294,7 +297,7 @@ test.describe("Admin Authentication & Pages", () => {
 
     test("admin product CRUD, inventory update, and homepage content save interactions (mocked admin APIs)", async ({ page }) => {
         const { pageErrors } = attachErrorListeners(page);
-        const adminUser = { _id: "adm1", name: "Store Admin", email: "admin@example.com", role: "admin" };
+        const adminUser = { _id: "adm1", name: "Mock Admin", email: "mock-admin@e2e.invalid", role: "admin" };
 
         await page.route("**/api/auth/login", async (route) => {
             await route.fulfill({
@@ -380,8 +383,8 @@ test.describe("Admin Authentication & Pages", () => {
         });
 
         await page.goto("/admin/login", { waitUntil: "domcontentloaded" });
-        await page.getByPlaceholder(/admin@|email/i).fill("admin@example.com");
-        await page.getByPlaceholder(/password/i).fill("Admin@123456");
+        await page.getByPlaceholder(/admin@|email/i).fill("mock-admin@e2e.invalid");
+        await page.getByPlaceholder(/password/i).fill("MockAdmin#1234");
         await page.getByRole("button", { name: /sign in|login|access/i }).click();
         await page.waitForURL(/\/admin\/dashboard/);
 
@@ -404,7 +407,8 @@ test.describe("Responsive Layout & Overflow Checks", () => {
             await page.setViewportSize({ width: vp.width, height: vp.height });
 
             for (const route of ["/", "/shop", "/scent-exchange", "/contact"]) {
-                await page.goto(route, { waitUntil: "networkidle" });
+                await page.goto(route, { waitUntil: "domcontentloaded" });
+                await page.waitForFunction(() => document.body.innerText.trim().length > 20, { timeout: 15000 });
                 const overflow = await page.evaluate(() => {
                     return {
                         scrollWidth: document.documentElement.scrollWidth,
