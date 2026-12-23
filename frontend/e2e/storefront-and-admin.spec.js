@@ -217,7 +217,7 @@ test.describe("Customer Auth, Cart & Mocked Checkout Flow", () => {
             });
         });
 
-        await page.route("**/api/orders/my**", async (route) => {
+        await page.route((url) => url.pathname === "/api/orders", async (route) => {
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",

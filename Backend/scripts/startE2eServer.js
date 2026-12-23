@@ -24,6 +24,7 @@ process.env.NODE_ENV = "test";
 process.env.PORT = process.env.E2E_BACKEND_PORT || "5055";
 process.env.CORS_ORIGINS = process.env.E2E_CORS_ORIGINS || "http://localhost:5174";
 process.env.FRONTEND_URL = process.env.E2E_FRONTEND_URL || "http://localhost:5174";
+process.env.E2E_GENERAL_RATE_LIMIT_MAX = process.env.E2E_GENERAL_RATE_LIMIT_MAX || "2000";
 
 const { startServer } = require("../server");
 

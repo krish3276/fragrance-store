@@ -36,8 +36,14 @@ const publicFormLimiter = createLimiter(
 );
 
 // General API limiter (webhook must be excluded)
+// In NODE_ENV=test only, E2E_GENERAL_RATE_LIMIT_MAX avoids false 429s across full browser suites
+const generalApiMax =
+    process.env.NODE_ENV === "test" && Number(process.env.E2E_GENERAL_RATE_LIMIT_MAX) > 0
+        ? Number(process.env.E2E_GENERAL_RATE_LIMIT_MAX)
+        : 200;
+
 const generalApiLimiter = createLimiter(
-    200,
+    generalApiMax,
     "Too many requests. Please try again later.",
     "RATE_LIMIT_EXCEEDED"
 );
