@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const Order = require("../Models/order");
 const WebhookEvent = require("../Models/webhookEvent");
 const { runInTransaction } = require("../utils/transaction");
@@ -22,12 +23,15 @@ const WEBHOOK_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 let isWebhookLoopRunning = false;
 let isExpiryRunning = false;
 let isRefundRecoveryRunning = false;
+let isStopped = false;
+
+const isDatabaseReady = () => mongoose.connection.readyState === 1;
 
 /**
  * Cancels expired pending Razorpay orders and restores stock & coupon reservations once.
  */
 const runExpiryJob = async () => {
-    if (isExpiryRunning) return;
+    if (isStopped || !isDatabaseReady() || isExpiryRunning) return;
     isExpiryRunning = true;
 
     try {
@@ -76,7 +80,7 @@ const runExpiryJob = async () => {
  * Processes durable WebhookEvent queue with processingAttemptId lease fencing & stale-exhaustion sweep.
  */
 const runWebhookWorker = async () => {
-    if (isWebhookLoopRunning) return;
+    if (isStopped || !isDatabaseReady() || isWebhookLoopRunning) return;
     isWebhookLoopRunning = true;
 
     try {
@@ -207,7 +211,7 @@ const runWebhookWorker = async () => {
  * Runs periodic refund & anomaly reconciliation.
  */
 const runRefundRecoveryJob = async () => {
-    if (isRefundRecoveryRunning) return;
+    if (isStopped || !isDatabaseReady() || isRefundRecoveryRunning) return;
     isRefundRecoveryRunning = true;
 
     try {
@@ -231,6 +235,7 @@ let timers = [];
  */
 const startBackgroundWorkers = () => {
     if (timers.length > 0) return;
+    isStopped = false;
 
     // Startup sweep
     setImmediate(() => {
@@ -250,8 +255,17 @@ const startBackgroundWorkers = () => {
     timers = [webhookTimer, expiryTimer, refundTimer];
 };
 
+const stopBackgroundWorkers = () => {
+    isStopped = true;
+    for (const timer of timers) {
+        clearInterval(timer);
+    }
+    timers = [];
+};
+
 module.exports = {
     startBackgroundWorkers,
+    stopBackgroundWorkers,
     nudgeWebhookWorker,
     runExpiryJob,
     runWebhookWorker,

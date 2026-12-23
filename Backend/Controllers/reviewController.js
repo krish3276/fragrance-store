@@ -75,6 +75,13 @@ const getReviewUploadSignature = async (req, res, next) => {
         const folder = "fragrance-store/reviews";
         const allowedFormats = ["jpg", "jpeg", "png", "webp"];
         const uploadPreset = (process.env.CLOUDINARY_UPLOAD_PRESET || "").trim();
+        if (process.env.NODE_ENV === "production" && !uploadPreset) {
+            throw new AppError(
+                "CLOUDINARY_UPLOAD_PRESET is required in production",
+                500,
+                "CLOUDINARY_PRESET_NOT_CONFIGURED"
+            );
+        }
         const paramsToSign = {
             timestamp,
             folder,

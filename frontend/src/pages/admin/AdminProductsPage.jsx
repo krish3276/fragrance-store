@@ -36,15 +36,30 @@ export default function AdminProductsPage() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [categoryWarning, setCategoryWarning] = useState("");
+    const [retryingCategories, setRetryingCategories] = useState(false);
     const [actionMessage, setActionMessage] = useState({ type: "", text: "" });
     const [confirmTarget, setConfirmTarget] = useState(null);
     const [togglingId, setTogglingId] = useState("");
 
-    useEffect(() => {
-        API.get("/admin/categories")
-            .then((res) => setCategories(res.data?.data?.categories || []))
-            .catch(() => {});
+    const fetchCategories = useCallback(async () => {
+        setRetryingCategories(true);
+        setCategoryWarning("");
+        try {
+            const res = await API.get("/admin/categories");
+            setCategories(res.data?.data?.categories || []);
+        } catch {
+            setCategoryWarning(
+                "Unable to load category filter options. Product listing remains available."
+            );
+        } finally {
+            setRetryingCategories(false);
+        }
     }, []);
+
+    useEffect(() => {
+        fetchCategories();
+    }, [fetchCategories]);
 
     const fetchProducts = useCallback(async () => {
         setLoading(true);
@@ -215,6 +230,23 @@ export default function AdminProductsPage() {
                     </Link>
                 </div>
             </div>
+
+            {categoryWarning && (
+                <div
+                    role="status"
+                    className="px-4 py-3 rounded-sm bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex flex-wrap items-center justify-between gap-3"
+                >
+                    <span>{categoryWarning}</span>
+                    <button
+                        type="button"
+                        disabled={retryingCategories}
+                        onClick={fetchCategories}
+                        className="px-3 py-1 rounded-sm border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-semibold uppercase tracking-wider text-[11px] cursor-pointer disabled:opacity-50"
+                    >
+                        {retryingCategories ? "Retrying..." : "Retry Categories"}
+                    </button>
+                </div>
+            )}
 
             {actionMessage.text && (
                 <div

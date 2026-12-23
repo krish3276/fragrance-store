@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
+const mongoose = require("mongoose");
 const connectDB = require("./config/db");
 const { validateProductionEnv } = require("./config/env");
 const authRoutes = require("./routes/authRoutes");
@@ -27,7 +28,10 @@ const storefrontRoutes = require("./routes/storefrontRoutes");
 const adminStorefrontRoutes = require("./routes/adminStorefrontRoutes");
 const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 const { handleRazorpayWebhook } = require("./Controllers/paymentController");
-const { startBackgroundWorkers } = require("./workers/backgroundWorkers");
+const {
+    startBackgroundWorkers,
+    stopBackgroundWorkers
+} = require("./workers/backgroundWorkers");
 const errorMiddleware = require("./Middleware/errorMiddleware");
 const { sanitizeMiddleware } = require("./Middleware/sanitizeMiddleware");
 const { generalApiLimiter } = require("./Middleware/rateLimitMiddleware");
@@ -72,6 +76,26 @@ app.post(
 app.use(express.json({ limit: "200kb" }));
 app.use(sanitizeMiddleware);
 
+const DB_STATE_MAP = {
+    0: "disconnected",
+    1: "connected",
+    2: "connecting",
+    3: "disconnecting"
+};
+
+// Lightweight hosting-independent health & database readiness check (unauthenticated, excluded from /api rate limiter)
+app.get("/health", (req, res) => {
+    const readyState = mongoose.connection.readyState;
+    const isConnected = readyState === 1;
+    const database = DB_STATE_MAP[readyState] || "disconnected";
+
+    return res.status(isConnected ? 200 : 503).json({
+        status: isConnected ? "ok" : "error",
+        database,
+        timestamp: new Date().toISOString()
+    });
+});
+
 // General API rate limiter (excluding Razorpay webhook)
 app.use("/api", (req, res, next) => {
     if (req.originalUrl === "/api/payments/razorpay/webhook") {
@@ -115,6 +139,65 @@ app.use((req, res) => {
 // Centralized error handler
 app.use(errorMiddleware);
 
+let processHandlersRegistered = false;
+
+const createGracefulShutdown = ({
+    server,
+    mongooseInstance = mongoose,
+    stopWorkers = stopBackgroundWorkers,
+    exit = process.exit,
+    logger = console,
+    graceMs = 10000
+} = {}) => {
+    let shuttingDown = false;
+    let shutdownPromise = null;
+
+    return (signal, exitCode = 0) => {
+        if (shuttingDown) {
+            return shutdownPromise;
+        }
+        shuttingDown = true;
+        logger.log(`Shutdown initiated (${signal}). Closing server and database connections...`);
+
+        shutdownPromise = (async () => {
+            let finalCode = exitCode;
+            const forceTimer = setTimeout(() => {
+                logger.error(`Graceful shutdown timed out after ${graceMs}ms. Forcing exit.`);
+                exit(1);
+            }, graceMs);
+            if (typeof forceTimer.unref === "function") {
+                forceTimer.unref();
+            }
+
+            try {
+                if (typeof stopWorkers === "function") {
+                    stopWorkers();
+                }
+
+                if (server && typeof server.close === "function") {
+                    await new Promise((resolve, reject) => {
+                        server.close((err) => (err ? reject(err) : resolve()));
+                    });
+                }
+
+                if (mongooseInstance?.connection && mongooseInstance.connection.readyState !== 0) {
+                    await mongooseInstance.connection.close(false);
+                }
+            } catch (err) {
+                finalCode = 1;
+                logger.error(`Error during graceful shutdown: ${err?.message || "Unknown error"}`);
+            } finally {
+                clearTimeout(forceTimer);
+            }
+
+            exit(finalCode);
+            return finalCode;
+        })();
+
+        return shutdownPromise;
+    };
+};
+
 const startServer = async () => {
     try {
         validateProductionEnv();
@@ -123,11 +206,31 @@ const startServer = async () => {
 
         const PORT = process.env.PORT || 5000;
 
-        app.listen(PORT, () => {
+        const server = app.listen(PORT, () => {
             console.log(`Server running on port ${PORT}`);
         });
+
+        if (!processHandlersRegistered) {
+            processHandlersRegistered = true;
+            const shutdown = createGracefulShutdown({ server });
+
+            process.on("SIGTERM", () => shutdown("SIGTERM", 0));
+            process.on("SIGINT", () => shutdown("SIGINT", 0));
+            process.on("unhandledRejection", (reason) => {
+                console.error(
+                    `Unhandled promise rejection: ${reason?.message || String(reason)}`
+                );
+                shutdown("unhandledRejection", 1);
+            });
+            process.on("uncaughtException", (err) => {
+                console.error(`Uncaught exception: ${err?.message || "Unknown error"}`);
+                shutdown("uncaughtException", 1);
+            });
+        }
+
+        return server;
     } catch (error) {
-        console.error("Server startup failed:", error);
+        console.error("Server startup failed:", error?.message || "Unknown error");
         process.exit(1);
     }
 };
@@ -136,4 +239,4 @@ if (require.main === module) {
     startServer();
 }
 
-module.exports = { app, startServer };
+module.exports = { app, startServer, createGracefulShutdown };

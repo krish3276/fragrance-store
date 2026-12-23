@@ -55,6 +55,7 @@ export default function CheckoutPage() {
 
     const [placingOrder, setPlacingOrder] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const [addressSaveWarning, setAddressSaveWarning] = useState("");
     const [fieldErrors, setFieldErrors] = useState({});
 
     useEffect(() => {
@@ -242,7 +243,13 @@ export default function CheckoutPage() {
         };
 
         if (saveNewAddress) {
-            await API.post("/users/addresses", payload).catch(() => {});
+            try {
+                await API.post("/users/addresses", payload);
+            } catch {
+                setAddressSaveWarning(
+                    "Your order is proceeding, but we could not save this address to your profile."
+                );
+            }
         }
 
         return payload;
@@ -250,6 +257,7 @@ export default function CheckoutPage() {
 
     const handlePlaceOrder = async () => {
         setErrorMessage("");
+        setAddressSaveWarning("");
         setPlacingOrder(true);
 
         try {
@@ -376,6 +384,15 @@ export default function CheckoutPage() {
                         className="mb-6 px-4 py-3 rounded-sm bg-[#FEE2E2] border border-[#FCA5A5] text-[#991B1B] text-xs sm:text-sm font-medium"
                     >
                         {errorMessage}
+                    </div>
+                )}
+
+                {addressSaveWarning && (
+                    <div
+                        role="status"
+                        className="mb-6 px-4 py-3 rounded-sm bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm font-medium"
+                    >
+                        {addressSaveWarning}
                     </div>
                 )}
 

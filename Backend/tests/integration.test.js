@@ -18,8 +18,16 @@ if (!process.env.CLOUDINARY_CLOUD_NAME) process.env.CLOUDINARY_CLOUD_NAME = "dem
 if (!process.env.CLOUDINARY_API_KEY) process.env.CLOUDINARY_API_KEY = "demo_api_key";
 if (!process.env.CLOUDINARY_API_SECRET) process.env.CLOUDINARY_API_SECRET = "demo_api_secret";
 
-const { app } = require("../server");
+const { app, createGracefulShutdown } = require("../server");
+const {
+    startBackgroundWorkers,
+    stopBackgroundWorkers,
+    runExpiryJob,
+    runWebhookWorker,
+    runRefundRecoveryJob
+} = require("../workers/backgroundWorkers");
 const { getFrontendUrl, validateProductionEnv } = require("../config/env");
+const { isValidMediaUrl, validateMediaUrl, sanitizeMediaUrlArray } = require("../utils/mediaValidation");
 const { login: loginController } = require("../Controllers/authController");
 const { sanitizeInPlace } = require("../Middleware/sanitizeMiddleware");
 const User = require("../Models/user");
@@ -1338,7 +1346,8 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
                 CORS_ORIGINS: process.env.CORS_ORIGINS,
                 CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
                 CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
-                CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET
+                CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+                CLOUDINARY_UPLOAD_PRESET: process.env.CLOUDINARY_UPLOAD_PRESET
             };
 
             try {
@@ -1357,6 +1366,10 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
                 process.env.CLOUDINARY_CLOUD_NAME = "demo";
                 process.env.CLOUDINARY_API_KEY = "demo_key";
                 process.env.CLOUDINARY_API_SECRET = "demo_secret";
+                delete process.env.CLOUDINARY_UPLOAD_PRESET;
+                assert.throws(() => validateProductionEnv(), /CLOUDINARY_UPLOAD_PRESET/);
+
+                process.env.CLOUDINARY_UPLOAD_PRESET = "aurelia_signed_5mb";
                 assert.throws(() => validateProductionEnv(), /https:\/\//);
 
                 process.env.FRONTEND_URL = "https://store.example.com";
@@ -1365,6 +1378,189 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
                 for (const [k, v] of Object.entries(snapshot)) {
                     if (v === undefined) delete process.env[k];
                     else process.env[k] = v;
+                }
+            }
+        });
+    });
+
+    describe("Phase 5.1B — Backend Health Check & Database Readiness", () => {
+        it("GET /health returns 200 when connected, 503 for unhealthy states, and is exempt from auth and /api rate limiting", async () => {
+            // 1. Connected state -> 200 ok
+            const resOk = await fetch(`${baseUrl}/health`);
+            assert.equal(resOk.status, 200);
+            const bodyOk = await resOk.json();
+            assert.equal(bodyOk.status, "ok");
+            assert.equal(bodyOk.database, "connected");
+            assert.ok(bodyOk.timestamp);
+            assert.equal(new Date(bodyOk.timestamp).toISOString(), bodyOk.timestamp);
+
+            // 2. Disconnected (0), Connecting (2), Disconnecting (3) -> 503 error without secrets/stack traces
+            const ownDesc = Object.getOwnPropertyDescriptor(mongoose.connection, "readyState");
+            const unhealthyStates = [
+                [0, "disconnected"],
+                [2, "connecting"],
+                [3, "disconnecting"]
+            ];
+
+            try {
+                for (const [stateCode, expectedDbLabel] of unhealthyStates) {
+                    Object.defineProperty(mongoose.connection, "readyState", {
+                        configurable: true,
+                        get: () => stateCode
+                    });
+                    const resErr = await fetch(`${baseUrl}/health`);
+                    assert.equal(resErr.status, 503);
+                    const bodyErr = await resErr.json();
+                    assert.equal(bodyErr.status, "error");
+                    assert.equal(bodyErr.database, expectedDbLabel);
+                    assert.ok(bodyErr.timestamp);
+                    const serialized = JSON.stringify(bodyErr);
+                    assert.ok(!serialized.includes("mongodb"));
+                    assert.ok(!serialized.includes("stack"));
+                }
+            } finally {
+                if (ownDesc) {
+                    Object.defineProperty(mongoose.connection, "readyState", ownDesc);
+                } else {
+                    delete mongoose.connection.readyState;
+                }
+            }
+
+            // 3. Verify /health is not blocked by generalApiLimiter (burst > 200 would be excessive; verify multiple rapid requests succeed 200)
+            for (let i = 0; i < 10; i++) {
+                const burstRes = await fetch(`${baseUrl}/health`);
+                assert.equal(burstRes.status, 200);
+            }
+        });
+    });
+
+    describe("Phase 5.1C — Cloudinary Media Validation & Signature Guard", () => {
+        it("rejects blob: and data: URLs while accepting permanent Cloudinary HTTPS URLs", () => {
+            assert.equal(isValidMediaUrl("https://res.cloudinary.com/demo/image/upload/v1/oud.jpg"), true);
+            assert.equal(isValidMediaUrl("blob:https://gemini.google.com/8dc444e8-8efc-4105-89dc-cc4941e2f65f"), false);
+            assert.equal(isValidMediaUrl("data:image/png;base64,iVBORw0KGgo="), false);
+            assert.throws(() => validateMediaUrl("blob:https://example.com/abc", "images[0]"), /blob:/);
+            assert.throws(() => validateMediaUrl("data:image/jpeg;base64,abc", "image"), /data:/);
+            assert.deepEqual(
+                sanitizeMediaUrlArray(["https://res.cloudinary.com/demo/image/upload/v1/oud.jpg", ""], "images"),
+                ["https://res.cloudinary.com/demo/image/upload/v1/oud.jpg"]
+            );
+        });
+    });
+
+    describe("Phase 5.2B Group 2 — Graceful Backend Shutdown (REL-BE-01)", () => {
+        it("stops workers, closes HTTP server and Mongoose on SIGTERM/SIGINT, and ignores repeated signals", async () => {
+            for (const signal of ["SIGTERM", "SIGINT"]) {
+                let workersStopped = 0;
+                let serverClosed = 0;
+                let dbClosed = 0;
+                const exitCodes = [];
+
+                const shutdown = createGracefulShutdown({
+                    server: { close: (cb) => { serverClosed += 1; cb(); } },
+                    mongooseInstance: {
+                        connection: {
+                            readyState: 1,
+                            close: async () => { dbClosed += 1; }
+                        }
+                    },
+                    stopWorkers: () => { workersStopped += 1; },
+                    exit: (code) => { exitCodes.push(code); },
+                    logger: { log: () => {}, error: () => {} },
+                    graceMs: 2000
+                });
+
+                await Promise.all([shutdown(signal, 0), shutdown(signal, 0)]);
+
+                assert.equal(workersStopped, 1);
+                assert.equal(serverClosed, 1);
+                assert.equal(dbClosed, 1);
+                assert.deepEqual(exitCodes, [0]);
+            }
+        });
+
+        it("exits with code 1 when server.close or db.close throws during shutdown", async () => {
+            const exitCodes = [];
+            let workersStopped = 0;
+            const shutdown = createGracefulShutdown({
+                server: { close: (cb) => cb(new Error("Close error")) },
+                mongooseInstance: { connection: { readyState: 1, close: async () => {} } },
+                stopWorkers: () => { workersStopped += 1; },
+                exit: (code) => { exitCodes.push(code); },
+                logger: { log: () => {}, error: () => {} },
+                graceMs: 2000
+            });
+
+            await shutdown("SIGTERM", 0);
+            assert.equal(workersStopped, 1);
+            assert.deepEqual(exitCodes, [1]);
+        });
+
+        it("starts and stops background worker timers cleanly", () => {
+            startBackgroundWorkers();
+            stopBackgroundWorkers();
+            assert.ok(true);
+        });
+    });
+
+    describe("Phase 5.2B Group 3 — Background Worker DB Readiness (REL-BE-02)", () => {
+        it("skips ticks when DB is disconnected, resumes when connected, prevents overlap, and respects stopBackgroundWorkers", async () => {
+            const ownDesc = Object.getOwnPropertyDescriptor(mongoose.connection, "readyState");
+            const origOrderFind = Order.find;
+            const origWebhookUpdateMany = WebhookEvent.updateMany;
+
+            let orderFindCalls = 0;
+            let webhookUpdateCalls = 0;
+
+            try {
+                // Enable workers and wait for startup sweep to finish before installing call counters
+                startBackgroundWorkers();
+                await new Promise((r) => setTimeout(r, 200));
+                await Promise.all([runExpiryJob(), runWebhookWorker(), runRefundRecoveryJob()]);
+
+                Order.find = (...args) => {
+                    orderFindCalls += 1;
+                    return origOrderFind.apply(Order, args);
+                };
+                WebhookEvent.updateMany = (...args) => {
+                    webhookUpdateCalls += 1;
+                    return origWebhookUpdateMany.apply(WebhookEvent, args);
+                };
+
+                // 1. Disconnected -> skips DB queries completely
+                Object.defineProperty(mongoose.connection, "readyState", {
+                    configurable: true,
+                    get: () => 0
+                });
+                await Promise.all([runExpiryJob(), runWebhookWorker(), runRefundRecoveryJob()]);
+                assert.equal(orderFindCalls, 0);
+                assert.equal(webhookUpdateCalls, 0);
+
+                // 2. Reconnected -> resumes and prevents overlapping concurrent runs
+                if (ownDesc) {
+                    Object.defineProperty(mongoose.connection, "readyState", ownDesc);
+                } else {
+                    delete mongoose.connection.readyState;
+                }
+                await Promise.all([runExpiryJob(), runExpiryJob()]);
+                assert.equal(orderFindCalls, 1);
+
+                await runWebhookWorker();
+                assert.ok(webhookUpdateCalls >= 1);
+
+                // 3. Stopped -> prevents new worker jobs
+                stopBackgroundWorkers();
+                const afterStopOrders = orderFindCalls;
+                await runExpiryJob();
+                assert.equal(orderFindCalls, afterStopOrders);
+            } finally {
+                stopBackgroundWorkers();
+                Order.find = origOrderFind;
+                WebhookEvent.updateMany = origWebhookUpdateMany;
+                if (ownDesc) {
+                    Object.defineProperty(mongoose.connection, "readyState", ownDesc);
+                } else {
+                    delete mongoose.connection.readyState;
                 }
             }
         });

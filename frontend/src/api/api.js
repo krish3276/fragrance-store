@@ -2,6 +2,8 @@ import axios from "axios";
 
 const API = axios.create({
     baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+    timeout: 20000,
+    timeoutErrorMessage: "Request timed out. Please check your connection and try again.",
     headers: {
         "Content-Type": "application/json"
     }
@@ -19,8 +21,22 @@ API.interceptors.response.use(
     (response) => response,
     (error) => {
         const errorCode = error.response?.data?.errorCode;
-        if (error.response?.status === 401 && ["TOKEN_INVALIDATED", "INVALID_TOKEN", "UNAUTHORIZED"].includes(errorCode)) {
+        if (
+            error.response?.status === 401 &&
+            ["TOKEN_INVALIDATED", "INVALID_TOKEN", "UNAUTHORIZED"].includes(errorCode)
+        ) {
+            const hadToken = Boolean(localStorage.getItem("token"));
             localStorage.removeItem("token");
+            if (hadToken && typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("aurelia:auth-expired"));
+            }
+        }
+        if (
+            (error.code === "ECONNABORTED" ||
+                String(error.message || "").toLowerCase().includes("timeout")) &&
+            !error.response?.data?.message
+        ) {
+            error.message = "Request timed out. Please check your connection and try again.";
         }
         return Promise.reject(error);
     }

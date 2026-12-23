@@ -157,4 +157,66 @@ describe("CheckoutPage", () => {
             expect(screen.getByText("Orders Placed Route")).toBeInTheDocument();
         });
     }, 15000);
+
+    it("shows non-blocking warning and proceeds with checkout when saving profile address fails", async () => {
+        const user = userEvent.setup();
+        const refreshCart = vi.fn().mockResolvedValue(undefined);
+
+        mockUseAuth.mockReturnValue({
+            user: { _id: "u1", name: "Aarav", email: "aarav@example.com", phone: "9876543210" }
+        });
+        mockUseCart.mockReturnValue({
+            items: [
+                {
+                    productId: "p1",
+                    variantId: "v1",
+                    productName: "Royal Oud",
+                    size: "50ml",
+                    quantity: 1,
+                    unitPrice: 149900,
+                    lineTotal: 149900
+                }
+            ],
+            subtotal: 149900,
+            refreshCart
+        });
+
+        API.post.mockImplementation((url) => {
+            if (url === "/users/addresses") {
+                return Promise.reject(new Error("Address save failed"));
+            }
+            if (url === "/orders/checkout") {
+                return Promise.reject(new Error("Stop before navigate to inspect warning"));
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        render(
+            <MemoryRouter initialEntries={["/checkout"]}>
+                <CheckoutPage />
+            </MemoryRouter>
+        );
+
+        await user.type(screen.getByLabelText(/Full Name/i), "Aarav Sharma");
+        await user.type(screen.getByLabelText(/10-Digit Mobile Number/i), "9876543210");
+        await user.type(screen.getByLabelText(/House \/ Flat \/ Street Address/i), "42 MG Road");
+        await user.type(screen.getByLabelText(/6-Digit PIN Code/i), "400001");
+        await user.type(screen.getByLabelText(/^City/i), "Mumbai");
+        await user.type(screen.getByLabelText(/^State/i), "Maharashtra");
+
+        // Check "Save this address" if present
+        const saveCheckbox = screen.getByRole("checkbox");
+        if (!saveCheckbox.checked) {
+            await user.click(saveCheckbox);
+        }
+
+        await user.click(screen.getByRole("button", { name: /Place COD Order/i }));
+
+        await waitFor(() => {
+            expect(
+                screen.getByText(/Your order is proceeding, but we could not save this address to your profile\./i)
+            ).toBeInTheDocument();
+            expect(API.post).toHaveBeenCalledWith("/orders/checkout", expect.any(Object));
+        });
+    }, 15000);
 });

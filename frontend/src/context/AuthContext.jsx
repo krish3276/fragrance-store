@@ -38,6 +38,18 @@ export function AuthProvider({ children }) {
         };
     }, [token]);
 
+    useEffect(() => {
+        const handleAuthExpired = () => {
+            localStorage.removeItem("token");
+            setToken(null);
+            setUser(null);
+            setLoading(false);
+        };
+
+        window.addEventListener("aurelia:auth-expired", handleAuthExpired);
+        return () => window.removeEventListener("aurelia:auth-expired", handleAuthExpired);
+    }, []);
+
     const login = async (credentials) => {
         const res = await API.post("/auth/login", credentials);
         const { token: nextToken, user: loggedInUser } = res.data.data;
