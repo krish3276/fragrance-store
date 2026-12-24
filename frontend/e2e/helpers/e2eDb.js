@@ -16,6 +16,7 @@ dotenv.config({ path: path.join(backendRoot, ".env") });
 
 const User = requireFromBackend("./Models/user");
 const Category = requireFromBackend("./Models/category");
+const Collection = requireFromBackend("./Models/collection");
 const Product = requireFromBackend("./Models/product");
 const Coupon = requireFromBackend("./Models/coupon");
 const CouponUsage = requireFromBackend("./Models/couponUsage");
@@ -135,6 +136,39 @@ export async function createE2eCustomer({ name, email, password = "E2ePass@123" 
     return { user, token, password };
 }
 
+export function signExpiredJwt({ userId, role = "customer", tokenVersion = 0 }) {
+    return jwt.sign(
+        { id: userId, role, tokenVersion },
+        process.env.JWT_SECRET,
+        { expiresIn: "-10s" }
+    );
+}
+
+export async function getE2eAdminSession() {
+    await connectE2eDb();
+    const email = (process.env.E2E_ADMIN_EMAIL || "").trim().toLowerCase();
+    const password = (process.env.E2E_ADMIN_PASSWORD || "").trim();
+    if (!email || !password) {
+        throw new Error("E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD must be set for admin E2E tests.");
+    }
+    let admin = await User.findOne({ email });
+    if (!admin) {
+        admin = await User.create({
+            name: "E2E Admin",
+            email,
+            password: await bcrypt.hash(password, 10),
+            role: "admin",
+            isActive: true
+        });
+    }
+    const token = jwt.sign(
+        { id: admin._id, role: admin.role, tokenVersion: admin.tokenVersion ?? 0 },
+        process.env.JWT_SECRET,
+        { expiresIn: "1h" }
+    );
+    return { admin, token, email, password };
+}
+
 export async function createE2eCoupon({
     code,
     discountType = "percentage",
@@ -206,7 +240,10 @@ export async function cleanupE2eRecords({
     userIds = [],
     emails = [],
     couponIds = [],
-    orderNumbers = []
+    orderNumbers = [],
+    productIds = [],
+    categoryIds = [],
+    collectionIds = []
 } = {}) {
     await connectE2eDb();
 
@@ -234,5 +271,17 @@ export async function cleanupE2eRecords({
     if (couponIds.length > 0) {
         await CouponUsage.deleteMany({ coupon: { $in: couponIds } });
         await Coupon.deleteMany({ _id: { $in: couponIds } });
+    }
+
+    if (productIds.length > 0) {
+        await Product.deleteMany({ _id: { $in: productIds } });
+    }
+
+    if (categoryIds.length > 0) {
+        await Category.deleteMany({ _id: { $in: categoryIds } });
+    }
+
+    if (collectionIds.length > 0) {
+        await Collection.deleteMany({ _id: { $in: collectionIds } });
     }
 }

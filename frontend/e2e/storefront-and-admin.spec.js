@@ -262,7 +262,7 @@ test.describe("Customer Auth, Cart & Mocked Checkout Flow", () => {
 
         await page.getByRole("button", { name: /Place COD Order/i }).click();
         await page.waitForURL(/\/orders/);
-        await expect(page.getByText(/ORD-E2E-1001/i)).toBeVisible();
+        await expect(page.getByText(/ORD-E2E-1001/i).first()).toBeVisible();
 
         expect(pageErrors).toEqual([]);
     });
@@ -311,6 +311,20 @@ test.describe("Admin Authentication & Pages", () => {
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({ success: true, data: { user: adminUser } })
+            });
+        });
+        await page.route("**/api/cart**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { items: [], subtotal: 0 } })
+            });
+        });
+        await page.route("**/api/wishlist**", async (route) => {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ success: true, data: { products: [] } })
             });
         });
         await page.route("**/api/admin/**", async (route) => {
