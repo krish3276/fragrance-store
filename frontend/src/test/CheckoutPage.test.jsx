@@ -295,4 +295,227 @@ describe("CheckoutPage", () => {
         });
         r4.unmount();
     });
+
+    it("auto-applies ?coupon=CODE once when cart loads late, stays removed on Remove, and allows entering a new code", async () => {
+        const user = userEvent.setup();
+        API.get.mockImplementation((url) => {
+            if (url === "/users/addresses") {
+                return Promise.resolve({ data: { data: { addresses: [] } } });
+            }
+            if (url === "/storefront/settings") {
+                return Promise.resolve({
+                    data: { data: { settings: { freeShippingThreshold: 99900, defaultShippingCharge: 4900 } } }
+                });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+        API.post.mockImplementation((url, body) => {
+            if (url === "/coupons/validate") {
+                if (body?.code === "SAVE10") {
+                    return Promise.resolve({ data: { data: { code: "SAVE10", discount: 10000 } } });
+                }
+                if (body?.code === "NEW20") {
+                    return Promise.resolve({ data: { data: { code: "NEW20", discount: 20000 } } });
+                }
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        // Start with empty cart (simulating late cart load)
+        mockUseCart.mockReturnValue({
+            items: [],
+            subtotal: 0,
+            refreshCart: vi.fn().mockResolvedValue(undefined)
+        });
+        const { rerender } = render(
+            <MemoryRouter initialEntries={["/checkout?coupon=SAVE10"]}>
+                <CheckoutPage />
+            </MemoryRouter>
+        );
+        expect(API.post).not.toHaveBeenCalledWith("/coupons/validate", expect.anything());
+
+        // Cart finishes loading with 1 item -> SAVE10 auto-applies once
+        mockUseCart.mockReturnValue({
+            items: [
+                {
+                    productId: "p1",
+                    variantId: "v1",
+                    productName: "Oud",
+                    size: "50ml",
+                    unitPrice: 150000,
+                    quantity: 1,
+                    totalPrice: 150000,
+                    image: ""
+                }
+            ],
+            subtotal: 150000,
+            refreshCart: vi.fn().mockResolvedValue(undefined)
+        });
+        rerender(
+            <MemoryRouter initialEntries={["/checkout?coupon=SAVE10"]}>
+                <CheckoutPage />
+            </MemoryRouter>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByText(/SAVE10/i)).toBeInTheDocument();
+        });
+        expect(API.post).toHaveBeenCalledTimes(1);
+        expect(API.post).toHaveBeenCalledWith("/coupons/validate", { code: "SAVE10" });
+
+        // Click Remove -> SAVE10 stays removed and validate is NOT called again
+        await user.click(screen.getByRole("button", { name: /^Remove$/i }));
+        await waitFor(() => {
+            expect(screen.queryByRole("button", { name: /^Remove$/i })).not.toBeInTheDocument();
+        });
+        expect(API.post).toHaveBeenCalledTimes(1);
+
+        // Manually entering a new code still works
+        await user.type(screen.getByPlaceholderText(/coupon code/i), "NEW20");
+        await user.click(screen.getByRole("button", { name: /^Apply$/i }));
+        await waitFor(() => {
+            expect(screen.getByText(/NEW20/i)).toBeInTheDocument();
+        });
+        expect(API.post).toHaveBeenCalledTimes(2);
+        expect(API.post).toHaveBeenLastCalledWith("/coupons/validate", { code: "NEW20" });
+    });
+
+    it("handles Razorpay payment.failed without cancelling or clearing cart, and allows later success or modal dismiss", async () => {
+        const user = userEvent.setup();
+        const refreshCart = vi.fn().mockResolvedValue(undefined);
+        const listeners = {};
+        let rzpOptions = null;
+
+        window.Razorpay = function MockRazorpay(opts) {
+            rzpOptions = opts;
+            this.on = (event, cb) => {
+                listeners[event] = cb;
+            };
+            this.open = vi.fn();
+        };
+
+        mockUseCart.mockReturnValue({
+            items: [
+                {
+                    productId: "p1",
+                    variantId: "v1",
+                    productName: "Royal Oud",
+                    size: "50ml",
+                    unitPrice: 149900,
+                    quantity: 1,
+                    totalPrice: 149900,
+                    image: ""
+                }
+            ],
+            subtotal: 149900,
+            refreshCart
+        });
+
+        API.get.mockImplementation((url) => {
+            if (url === "/users/addresses") {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            addresses: [
+                                {
+                                    _id: "addr1",
+                                    fullName: "Asha",
+                                    phone: "9876543210",
+                                    addressLine1: "12 MG Road",
+                                    city: "Mumbai",
+                                    state: "Maharashtra",
+                                    postalCode: "400001",
+                                    country: "India",
+                                    isDefault: true
+                                }
+                            ]
+                        }
+                    }
+                });
+            }
+            if (url === "/storefront/settings") {
+                return Promise.resolve({
+                    data: { data: { settings: { freeShippingThreshold: 99900, defaultShippingCharge: 4900 } } }
+                });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        API.post.mockImplementation((url) => {
+            if (url === "/orders/checkout") {
+                return Promise.resolve({
+                    data: { data: { order: { orderNumber: "ORD-RZP-1" } } }
+                });
+            }
+            if (url === "/payments/razorpay/create-order") {
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            razorpayOrderId: "order_test_1",
+                            amount: 149900,
+                            currency: "INR",
+                            keyId: "rzp_test_dummy"
+                        }
+                    }
+                });
+            }
+            if (url === "/payments/razorpay/verify") {
+                return Promise.resolve({ data: { data: { verified: true } } });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        render(
+            <MemoryRouter initialEntries={["/checkout"]}>
+                <CheckoutPage />
+            </MemoryRouter>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByText(/12 MG Road/)).toBeInTheDocument();
+        });
+
+        await user.click(screen.getByRole("button", { name: /Razorpay Online/i }));
+        await user.click(screen.getByRole("button", { name: /Pay .* with Razorpay/i }));
+
+        await waitFor(() => {
+            expect(typeof listeners["payment.failed"]).toBe("function");
+        });
+
+        // 1. Trigger payment.failed -> shows error, does not cancel order or clear cart
+        listeners["payment.failed"]({
+            error: { description: "Insufficient funds" }
+        });
+
+        await waitFor(() => {
+            expect(screen.getByRole("alert")).toHaveTextContent(/Insufficient funds/);
+            expect(screen.getByRole("alert")).toHaveTextContent(/ORD-RZP-1/);
+        });
+        expect(refreshCart).not.toHaveBeenCalled();
+        expect(API.post.mock.calls.some(([url]) => url.includes("cancel"))).toBe(false);
+
+        // 2. Dismissing modal still works cleanly
+        rzpOptions.modal.ondismiss();
+        await waitFor(() => {
+            expect(screen.getByRole("alert")).toHaveTextContent(/Payment window closed/i);
+        });
+
+        // 3. Retrying and succeeding clears cart and verifies payment
+        await rzpOptions.handler({
+            razorpay_order_id: "order_test_1",
+            razorpay_payment_id: "pay_test_1",
+            razorpay_signature: "sig_test_1"
+        });
+        await waitFor(() => {
+            expect(API.post).toHaveBeenCalledWith("/payments/razorpay/verify", {
+                orderNumber: "ORD-RZP-1",
+                razorpay_order_id: "order_test_1",
+                razorpay_payment_id: "pay_test_1",
+                razorpay_signature: "sig_test_1"
+            });
+            expect(refreshCart).toHaveBeenCalledTimes(1);
+        });
+
+        delete window.Razorpay;
+    });
 });

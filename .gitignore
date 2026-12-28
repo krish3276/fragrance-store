@@ -24,6 +24,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Database dumps & backups
+*.archive
+*.archive.gz
+*.bson
+*.dump
+*.gz
+Backend/scripts/backups/
+
 # OS & Editor files
 .DS_Store
 Thumbs.db

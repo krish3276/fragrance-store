@@ -1347,7 +1347,13 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
                 CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
                 CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
                 CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
-                CLOUDINARY_UPLOAD_PRESET: process.env.CLOUDINARY_UPLOAD_PRESET
+                CLOUDINARY_UPLOAD_PRESET: process.env.CLOUDINARY_UPLOAD_PRESET,
+                RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
+                RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
+                RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
+                SMTP_HOST: process.env.SMTP_HOST,
+                SMTP_USER: process.env.SMTP_USER,
+                SMTP_PASS: process.env.SMTP_PASS
             };
 
             try {
@@ -1366,6 +1372,12 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
                 process.env.CLOUDINARY_CLOUD_NAME = "demo";
                 process.env.CLOUDINARY_API_KEY = "demo_key";
                 process.env.CLOUDINARY_API_SECRET = "demo_secret";
+                process.env.RAZORPAY_KEY_ID = "rzp_test_dummy";
+                process.env.RAZORPAY_KEY_SECRET = "dummy_rzp_secret";
+                process.env.RAZORPAY_WEBHOOK_SECRET = "dummy_webhook_secret";
+                process.env.SMTP_HOST = "smtp.example.com";
+                process.env.SMTP_USER = "dummy@example.com";
+                process.env.SMTP_PASS = "dummy_smtp_pass";
                 delete process.env.CLOUDINARY_UPLOAD_PRESET;
                 assert.throws(() => validateProductionEnv(), /CLOUDINARY_UPLOAD_PRESET/);
 

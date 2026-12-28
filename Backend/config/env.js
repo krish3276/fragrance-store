@@ -45,7 +45,13 @@ const validateProductionEnv = () => {
         "CLOUDINARY_CLOUD_NAME",
         "CLOUDINARY_API_KEY",
         "CLOUDINARY_API_SECRET",
-        "CLOUDINARY_UPLOAD_PRESET"
+        "CLOUDINARY_UPLOAD_PRESET",
+        "RAZORPAY_KEY_ID",
+        "RAZORPAY_KEY_SECRET",
+        "RAZORPAY_WEBHOOK_SECRET",
+        "SMTP_HOST",
+        "SMTP_USER",
+        "SMTP_PASS"
     ];
 
     const missing = requiredVars.filter((name) => !(process.env[name] || "").trim());

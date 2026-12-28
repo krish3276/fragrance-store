@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
     CheckCircle2,
@@ -49,6 +49,7 @@ export default function CheckoutPage() {
     const [paymentMethod, setPaymentMethod] = useState("COD");
     const [couponCode, setCouponCode] = useState(searchParams.get("coupon") || "");
     const [appliedCoupon, setAppliedCoupon] = useState(null);
+    const autoAppliedCouponRef = useRef(null);
     const [availableCoupons, setAvailableCoupons] = useState([]);
     const [couponError, setCouponError] = useState("");
     const [validatingCoupon, setValidatingCoupon] = useState(false);
@@ -144,13 +145,14 @@ export default function CheckoutPage() {
     }, [newAddress.postalCode]);
 
     useEffect(() => {
-        const preCoupon = searchParams.get("coupon");
-        if (preCoupon && user && items.length > 0 && !appliedCoupon) {
-            API.post("/coupons/validate", { code: preCoupon })
-                .then((res) => setAppliedCoupon(res.data?.data || null))
-                .catch(() => {});
-        }
-    }, [searchParams, user, items.length, appliedCoupon]);
+        const preCoupon = String(searchParams.get("coupon") || "").trim().toUpperCase();
+        if (!preCoupon || !user || items.length === 0) return;
+        if (autoAppliedCouponRef.current === preCoupon) return;
+        autoAppliedCouponRef.current = preCoupon;
+        API.post("/coupons/validate", { code: preCoupon })
+            .then((res) => setAppliedCoupon(res.data?.data || null))
+            .catch(() => {});
+    }, [searchParams, user, items.length]);
 
     const threshold = settings.freeShippingThreshold ?? 99900;
     const defaultShipping = settings.defaultShippingCharge ?? 4900;
@@ -305,6 +307,7 @@ export default function CheckoutPage() {
                 },
                 theme: { color: "#B8964F" },
                 handler: async (response) => {
+                    setErrorMessage("");
                     try {
                         await API.post("/payments/razorpay/verify", {
                             orderNumber: order.orderNumber,
@@ -330,6 +333,17 @@ export default function CheckoutPage() {
                         );
                     }
                 }
+            });
+
+            rzp.on?.("payment.failed", (failedEvent) => {
+                const reason =
+                    failedEvent?.error?.description ||
+                    failedEvent?.error?.reason ||
+                    "Payment failed. Please try another payment method.";
+                setPlacingOrder(false);
+                setErrorMessage(
+                    `${reason} Order ${order.orderNumber} is still saved in My Orders — you can retry in this window or from My Orders.`
+                );
             });
 
             rzp.open();
