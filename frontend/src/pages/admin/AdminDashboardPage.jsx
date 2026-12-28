@@ -326,7 +326,7 @@ export default function AdminDashboardPage() {
         {
             label: `Avg Order Value (${days}d)`,
             value: formatPaise(derived.periodAov),
-            support: `${derived.periodOrders} non-cancelled orders in last ${days}d`,
+            support: `${derived.periodOrders} active orders (COD + Paid) in last ${days}d`,
             icon: Receipt
         },
         {

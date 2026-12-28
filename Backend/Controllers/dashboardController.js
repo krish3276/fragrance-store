@@ -169,8 +169,12 @@ const getDashboardAnalytics = async (req, res, next) => {
         }
 
         const startDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-        const periodMatch = {
+        const validOrderMatch = {
             orderStatus: { $ne: "Cancelled" },
+            $or: [{ paymentMethod: "COD" }, { paymentStatus: "Paid" }]
+        };
+        const periodMatch = {
+            ...validOrderMatch,
             createdAt: { $gte: startDate }
         };
 
@@ -276,7 +280,7 @@ const getDashboardAnalytics = async (req, res, next) => {
                 { $limit: 8 }
             ]),
             Order.aggregate([
-                { $match: { orderStatus: { $ne: "Cancelled" } } },
+                { $match: validOrderMatch },
                 {
                     $group: {
                         _id: "$user",

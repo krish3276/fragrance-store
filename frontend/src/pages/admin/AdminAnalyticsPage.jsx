@@ -73,7 +73,7 @@ function RevenueTrendChart({ points }) {
         return (
             <div className="h-52 flex flex-col items-center justify-center text-center text-xs text-on-surface-variant border border-dashed border-outline-variant rounded-sm">
                 <TrendingUp className="w-6 h-6 text-primary-text mb-2 opacity-70" />
-                <p>No non-cancelled orders recorded in this period yet.</p>
+                <p>No active orders (COD + Paid) recorded in this period yet.</p>
             </div>
         );
     }
@@ -271,7 +271,7 @@ export default function AdminAnalyticsPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
                     {
-                        label: `Revenue (${days}d)`,
+                        label: `Placed Sales (${days}d)`,
                         value: formatPaise(summary.totalRevenue),
                         icon: IndianRupee
                     },
