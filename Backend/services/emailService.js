@@ -119,7 +119,7 @@ const sendOrderConfirmationEmail = async ({ order, user }) => {
                       <td style="padding:8px 0;color:#6E675F;">Subtotal</td>
                       <td align="right" style="padding:8px 0;">${formatInr(order.subtotal)}</td>
                     </tr>
-                    ${order.discountAmount > 0 ? `<tr><td style="padding:4px 0;color:#6E675F;">Discount</td><td align="right" style="padding:4px 0;">-${formatInr(order.discountAmount)}</td></tr>` : ""}
+                    ${order.discount > 0 ? `<tr><td style="padding:4px 0;color:#6E675F;">Discount</td><td align="right" style="padding:4px 0;">-${formatInr(order.discount)}</td></tr>` : ""}
                     <tr>
                       <td style="padding:4px 0;color:#6E675F;">Shipping</td>
                       <td align="right" style="padding:4px 0;">${order.shippingCharge > 0 ? formatInr(order.shippingCharge) : "Free"}</td>
@@ -155,10 +155,15 @@ const sendOrderStatusEmail = async ({ order, user }) => {
             ? `Order Cancelled: ${order.orderNumber} — Aurelia`
             : `Order ${order.orderStatus}: ${order.orderNumber} — Aurelia`;
 
-        const refundNote =
-            isCancelled && order.paymentStatus === "Paid"
-                ? `<p>Because this order was paid online, your refund of <strong>${formatInr(order.totalAmount)}</strong> is being processed (${escapeHtml(order.refundStatus || "Pending")}).</p>`
-                : "";
+        const refundStatus = order.paymentDetails?.refundStatus || "Pending";
+        let refundNote = "";
+        if (isCancelled && (order.paymentStatus === "Refunded" || refundStatus === "Processed")) {
+            refundNote = `<p>Because this order was paid online, your refund of <strong>${formatInr(order.totalAmount)}</strong> has been processed (${escapeHtml(refundStatus)}).</p>`;
+        } else if (isCancelled && order.paymentStatus === "Paid" && refundStatus === "Failed") {
+            refundNote = `<p>Because this order was paid online, your refund of <strong>${formatInr(order.totalAmount)}</strong> could not be completed automatically (${escapeHtml(refundStatus)}). Please contact our support team with your order number <strong>${escapeHtml(order.orderNumber)}</strong> so we can assist you.</p>`;
+        } else if (isCancelled && order.paymentStatus === "Paid") {
+            refundNote = `<p>Because this order was paid online, your refund of <strong>${formatInr(order.totalAmount)}</strong> is being processed (${escapeHtml(refundStatus)}).</p>`;
+        }
 
         await sendEmail({
             to: recipient.email,

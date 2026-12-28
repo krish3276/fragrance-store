@@ -26,6 +26,7 @@ const getDashboardStats = async (req, res, next) => {
             inrAnomalyStats,
             nonInrAnomalies,
             orderStatusGroups,
+            ordersAwaitingDispatch,
             totalCustomers,
             totalProducts,
             lowStockVariants,
@@ -81,6 +82,15 @@ const getDashboardStats = async (req, res, next) => {
             Order.aggregate([
                 { $group: { _id: "$orderStatus", count: { $sum: 1 } } }
             ]),
+            Order.countDocuments({
+                $or: [
+                    { orderStatus: { $in: ["Confirmed", "Processing"] } },
+                    {
+                        orderStatus: "Pending",
+                        $or: [{ paymentMethod: "COD" }, { paymentStatus: "Paid" }]
+                    }
+                ]
+            }),
             User.countDocuments({ role: "customer" }),
             Product.countDocuments({ isActive: true }),
             Product.aggregate([
@@ -133,6 +143,7 @@ const getDashboardStats = async (req, res, next) => {
                 netRevenue,
                 nonInrAnomalies,
                 ordersByStatus,
+                ordersAwaitingDispatch,
                 totalCustomers,
                 totalProducts,
                 lowStockVariants,

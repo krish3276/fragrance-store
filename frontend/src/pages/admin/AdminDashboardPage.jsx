@@ -194,6 +194,12 @@ function SalesTrendChart({ data = [] }) {
     );
 }
 
+const isOrderAwaitingDispatch = (order) =>
+    order?.orderStatus === "Confirmed" ||
+    order?.orderStatus === "Processing" ||
+    (order?.orderStatus === "Pending" &&
+        (order?.paymentMethod === "COD" || order?.paymentStatus === "Paid"));
+
 export default function AdminDashboardPage() {
     const navigate = useNavigate();
     const { logout } = useAuth();
@@ -241,11 +247,10 @@ export default function AdminDashboardPage() {
         const lowStockVariants = stats?.lowStockVariants || [];
         const outOfStockCount = lowStockVariants.filter((v) => v.stock === 0).length;
         const ordersToShip =
-            (ordersByStatus.Pending || 0) +
-            (ordersByStatus.Confirmed || 0) +
-            (ordersByStatus.Processing || 0);
+            stats?.ordersAwaitingDispatch ??
+            ((ordersByStatus.Confirmed || 0) + (ordersByStatus.Processing || 0));
         const periodSummary = analytics?.summary || {};
-        const periodAov = periodSummary.averageOrderValue || 0;
+        const periodAov = periodSummary.avgOrderValue || 0;
 
         return {
             ordersByStatus,
@@ -766,7 +771,7 @@ export default function AdminDashboardPage() {
                                                     to={`/admin/orders/${order._id}`}
                                                     className="font-label text-[11px] font-semibold uppercase tracking-wider text-primary-text hover:underline"
                                                 >
-                                                    {["Pending", "Confirmed", "Processing"].includes(order.orderStatus)
+                                                    {isOrderAwaitingDispatch(order)
                                                         ? "Dispatch"
                                                         : "Details"}
                                                 </Link>
