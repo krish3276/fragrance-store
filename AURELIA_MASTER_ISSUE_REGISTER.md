@@ -1,143 +1,106 @@
-# Aurelia — Master Issue Register (`AURELIA_MASTER_ISSUE_REGISTER.md`)
+# Aurelia — Reconciled Master Issue Register (`AURELIA_MASTER_ISSUE_REGISTER.md`)
 
 **Project:** Aurelia — Maison de Parfum  
-**Branch:** `testing/full-project-qa`  
-**Date:** 2026-12-28  
-**Total Entries:** 52 (`41` Confirmed Defects/Findings, `4` Suspected/Previously Reported Risks, `2` Intentionally Deferred Features, `5` External Verification Pending)
+**Branch:** `testing/full-project-qa` (`HEAD`: `ba28e4f`, synced `0/0` with `origin/testing/full-project-qa`)  
+**Reconciliation Date:** 2026-12-28 (Post-Review Corrected Edition)  
+**Mode:** Strictly Documentation-Only / READ-ONLY
+
+> [!NOTE]
+> Every `AUD-BE`, `AUD-FE`, and `AUD-DB` entry was verified directly against current source code on `ba28e4f`. No application code, tests, schemas, indexes, DB records, or Git history were modified. The approved shipping rule remains **free shipping only when post-discount merchandise subtotal is strictly greater than `₹999` (`netMerchandise > threshold`)**.
 
 ---
 
-## Summary Table
+## 1. Git Verification Snapshot
 
-| ID | Category | Severity | Problem | Verification Status | File/Location |
+- **Branch:** `testing/full-project-qa` (`HEAD`: `ba28e4f`, `0` ahead / `0` behind `origin/testing/full-project-qa`).
+- **Commits since Phase 5.3C (`4332019`):** `299b260`, `a2cb798`, `dddb8f0`, `ba28e4f`.
+- **Authorship note:** Git records a single author (`KRISH SIRSATH`), so authorship cannot be attributed separately between Claude, the user, or Antigravity.
+
+---
+
+## 2. Application Correctness & Security Issues (CONFIRMED)
+
+| ID | Category | Severity | Status | Exact Location | Source Evidence & Test Coverage | Recommended Action |
+|---|---|---|---|---|---|---|
+| AUD-BE-01 | SECURITY | HIGH | **CONFIRMED** | `Backend/Middleware/sanitizeMiddleware.js:30-34` | Express `5.3.0` (`node_modules/express/lib/request.js:230-240`) defines `req.query` as a getter returning a fresh object on every access; `sanitizeInPlace(req.query)` mutates a discarded object. `integration.test.js:925-940` only tests `sanitizeInPlace` directly. | Sanitize via custom query parser or expose sanitized `req.sanitizedQuery`; add Express 5 integration assertion. |
+| AUD-BE-06 | SECURITY | MEDIUM | **CONFIRMED** | `Backend/Controllers/authController.js:263-294` | `forgotPassword` awaits `sendEmail(...)` only inside `if (user)` (response-time difference revealing account existence) and propagates SMTP errors as HTTP `500`. No test covers timing or SMTP failure. | Return a **uniform HTTP `200` response** for existing and nonexistent accounts; dispatch email asynchronously with explicit `.catch()` rejection handling/logging (never unhandled rejections); mitigate **email-enumeration timing** (decoupled send + consistent control flow alongside `authLimiter`). |
+| AUD-BE-07 | BUG | MEDIUM | **CONFIRMED** | `Backend/Controllers/storefrontController.js:512-519` | `subscribeNewsletter` awaits `sendEmail(...)` after DB upsert; SMTP failure returns `500` even though the user is already subscribed. No test covers SMTP failure. | Dispatch confirmation email asynchronously with rejection logging after upsert. |
+| AUD-BE-08 | BUG | MEDIUM | **CONFIRMED** | `couponController.js:206-208`, `reviewController.js:304-306`, `storefrontController.js:564-566` | Invalid boolean query params are coerced to `false` via `=== "true"` instead of `parseBooleanParam` (`utils/pagination.js:84-91`). No tests. | Use `parseBooleanParam` on all three endpoints and add `400` tests. |
+| AUD-BE-09 | DATA | MEDIUM | **CONFIRMED** | `Backend/Controllers/productController.js:440-467` | `updateProduct` assigns `req.body.category` and `req.body.collections` without ObjectId validity or `Category.exists` / `Collection.countDocuments` checks (unlike `createProduct`). No test. | Reuse `createProduct`'s existence checks in `updateProduct`. |
+| AUD-BE-10 | RELIABILITY | MEDIUM | **CONFIRMED** | `Backend/workers/backgroundWorkers.js:45,111,257-263`, `Backend/server.js:176-187` | Loops do not check `isStopped` per iteration; `stopBackgroundWorkers()` is sync and does not await in-flight work before `mongoose.connection.close(false)`. | Check `isStopped` inside batch loops and await active worker promises during graceful shutdown. |
+| AUD-BE-11 | DATA | MEDIUM | **CONFIRMED** | `Backend/utils/transaction.js:3-6` | `isRetryableTransactionError` treats `error.code === 11000` (DuplicateKeyError) as retryable (up to 3 retries). No test. | Remove `11000` from generic retryable transaction errors; handle specific unique collisions explicitly. |
+| AUD-BE-12 | DATA | MEDIUM | **CONFIRMED** | `Backend/Controllers/productController.js:543-574` | `updateVariantStock` reads `status: "pending"` alerts without atomically claiming them before `sendEmail`; concurrent restock updates can send duplicate emails. No test. | Define a **notification claim lifecycle** (`pending` → `notifying` via atomic `findOneAndUpdate` with `claimedAt`/`attemptId` → `notified` or `failed`), stale-`notifying` recovery, bounded retry behavior, and duplicate-notification protection. |
+| AUD-BE-13 | PERFORMANCE | LOW | **CONFIRMED** | `Backend/Controllers/productController.js:557-573` | `updateVariantStock` awaits `Promise.allSettled(...)` SMTP fan-out inline in the admin `PATCH` response. No test. | Decouple restock email delivery outside the HTTP request using the `AUD-BE-12` claim lifecycle and worker/retry sweep (with failure logging). |
+| AUD-BE-14 | DATA | LOW | **CONFIRMED** | `Backend/Controllers/orderController.js:433-436` | Catches any `11000` when `paymentMethod === "Razorpay"` assuming it is the partial unique index on `{ user: 1 }` without checking `keyPattern` / index name. No test. | Inspect `error.keyPattern` / index name before treating `11000` as pending-order collision. |
+| AUD-BE-15 | DATA | LOW | **CONFIRMED** | `Backend/Models/index.js:1-37` | Exports 17 of 18 models; `StockAlert` (`Models/stockAlert.js`) is omitted. | Export `StockAlert` from `Models/index.js`. |
+| AUD-BE-16 | DATA | LOW | **CONFIRMED** | `Models/product.js:25-30`, `cart.js:14-19`, `order.js:41-45`, `review.js:15-20` | Missing `Number.isInteger` validators on `stock`, `quantity` (cart & order), and `rating`. No schema tests. | Add `Number.isInteger` validators (matching monetary fields). |
+| AUD-BE-17 | DATA | LOW | **CONFIRMED** | `Backend/Models/order.js:110-117,294-307` | `Order.paymentDetails.razorpayPaymentId` has no unique constraint (nor lookup index for `paymentService.js:422-425`). No test. | **Before creating an index:** run read-only inspection on target DB(s) for existing duplicate, `null`, or empty-string `razorpayPaymentId` values. Then design a safe **partial unique index** (`partialFilterExpression: { "paymentDetails.razorpayPaymentId": { $type: "string", $gt: "" } }`) so unset/empty values never collide. |
+| AUD-BE-18 | BUG | LOW | **CONFIRMED** | `Backend/Controllers/storefrontController.js:228-237` | `adminUpdateContent` assigns `update.featuredSections = sections` without allowlisting/stripping extra keys. No test. | Allowlist expected keys on `featuredSections`. |
+| AUD-RISK-01 | RELIABILITY | MEDIUM | **CONFIRMED** | `Backend/utils/email.js:10-48` | `validateEmailWithMx` races `dns.resolveMx` against a 6s timeout and returns HTTP `400 INVALID_EMAIL_DOMAIN` even for transient DNS failures/timeouts. No test. | Distinguish permanent domain failures (`ENOTFOUND`/`ENODATA`) from transient DNS failures/timeouts (`ETIMEOUT`/`SERVFAIL`). |
+| AUD-FE-03 | BUG | MEDIUM | **CONFIRMED** | `CartDrawer.jsx:31-47`, `CartPage.jsx:42-77`, `WishlistPage.jsx:19-43`, `HomePage.jsx:255-278`, `ShopPage.jsx:218-238`, `ProductDetailPage.jsx:169-171` | Silent catches and missing `catch` blocks across cart/wishlist/add-to-bag actions. No failure-UI tests. | Add `catch` handlers with clear non-blocking error feedback. |
+| AUD-FE-04 | BUG | MEDIUM | **CONFIRMED** | `CartDrawer.jsx:10,17-18`, `CartPage.jsx:36,38,150-156`, `HomePage.jsx:557`, `ProductDetailPage.jsx:596` | `CartDrawer`, `HomePage`, `ProductDetailPage` hardcode `₹999` / `"Free Shipping ₹999+"`; `CartPage.jsx:150-156` shows `"Unlocked: Complimentary Pan-India Shipping"` at exact `₹999` while still charging `₹49`. | Read threshold from `/settings` everywhere and enforce the approved rule (**free shipping strictly when post-discount `netMerchandise > threshold`**, i.e., `> ₹999`). |
+| AUD-FE-06 | BUG | MEDIUM | **CONFIRMED** | `frontend/src/pages/HomePage.jsx:35-51,59-119,298-302` | `DUMMY_IMAGES.cat3` has corrupted `width=1024mily`; hotlinks external third-party image hosts; `DUMMY_BESTSELLERS` pads live products with fake ratings/prices. No test. | Fix/replace URLs with owned Cloudinary/local assets and remove fake fallback data. |
+| AUD-FE-07 | BUG | MEDIUM | **CONFIRMED** | `frontend/src/pages/ProductDetailPage.jsx:64-74,106-108,588-590` | Network/5xx treated as 404; `reviewComment`/`reviewRating` leak across slug navigation; error `bagFeedback` styled green (`text-secondary`). Happy-path test only. | Separate 404 vs error retry state, reset review draft on slug change, style error text red. |
+| AUD-FE-08 | RELIABILITY | MEDIUM | **CONFIRMED** | `frontend/src/App.jsx:108-112,386-393` | `<ErrorBoundary>` sits inside `Auth`/`Cart`/`Wishlist` providers with no route-change reset; catch-all `*` renders `<HomePage />` instead of a 404 page. | Wrap providers or add outer boundary + `key={pathname}`, and add a dedicated `NotFoundPage`. |
+| AUD-FE-09 | BUG | MEDIUM | **CONFIRMED** | `ProductForm.jsx:297-298`, `TaxonomyForm.jsx:88-89`, `CouponForm.jsx:145-146` | All 3 admin forms call `setIsDirty(false)` **before** `await onSubmit(...)`, clearing the unsaved-changes guard even if saving fails. No test. | Move `setIsDirty(false)` after `await onSubmit(...)` succeeds. |
+| AUD-FE-11 | BUG | LOW | **CONFIRMED** | `frontend/src/pages/HomePage.jsx:22,122,125,1084,1098-1102` | `"Read Our Craft Story →"` links to `/shop` instead of `/atelier`; both `"Oud"` and `"Sandalwood"` link to `query: "Woody"`; `<Tv />` icon used for `"Handcrafted in India"`. | Fix link to `/atelier`, distinguish scent query, swap icon. |
+| AUD-FE-12 | BUG | LOW | **CONFIRMED** | `NotifyMeModal.jsx:104-113`, `CancelOrderModal.jsx:85-116`, `ShopPage.jsx:445-451,579-591`, `HomePage.jsx:828-835` | Missing `htmlFor`/`id` in modals, missing Escape on `NotifyMeModal`, missing `aria-current="page"` on pagination, missing `onError` on hover images. | Wire labels/Escape/`aria-current` and add hover `onError`. |
+| AUD-FE-13a | PERFORMANCE | LOW | **CONFIRMED** | `frontend/src/components/CartSuggestions.jsx:16-30` | Refetches `GET /products?limit=12` every time `CartDrawer` opens (local state unmounted when drawer closes). | Cache catalog in context/module state with TTL or refresh trigger. |
+| AUD-FE-13b | HYGIENE | LOW | **CONFIRMED** | `frontend/src/assets/` | 7 unimported files (`hero.png`, `image.jpg`, `images.jpg`, `images (2).jpg`, `images (3).jpg`, `react.svg`, `vite.svg`). Classified as **code hygiene**, not a confirmed performance defect (Vite excludes unimported ES assets unless bundle evidence proves otherwise). | Verify via bundle report before deleting as repo/code hygiene. |
+| AUD-FE-14 | BUG | LOW | **CONFIRMED** | `CartContext.jsx:29-37`, `WishlistContext.jsx:25-33` | Both call `logout()` independently on unmapped 401s without deduplication (concurrent `POST /auth/logout`). | Deduplicate logout in `AuthContext` or handle centrally in `api.js`. |
+| AUD-TEST-01 | ERROR | LOW | **CONFIRMED** | `frontend/e2e/storefront-and-admin.spec.js:378` | Mocks `announcementBar: { text: "Free Shipping", isActive: true }` instead of `enabled: true` (`storefrontController.js:26`, `AnnouncementBarEditor.jsx:21`). | Change `isActive` → `enabled` in the E2E mock. |
+| AUD-DB-02 | RELIABILITY | MEDIUM | **CONFIRMED** | `Backend/config/db.js:1-13` | Calls bare `mongoose.connect(MONGO_URI)` without driver lifecycle listeners (`error`, `disconnected`, `reconnected`) or explicit connection timeout configuration. | Distinguish **initial connection failure** (startup readiness: fail fast or bounded startup handling) from **reconnection after an established connection** (Mongoose driver auto-reconnect + observability listeners). Do **not** pick arbitrary `maxPoolSize` or retry counts — base any tuning on observed workload and hosting constraints. |
+| AUD-DB-04 | PERFORMANCE | MEDIUM | **CONFIRMED** | `backgroundWorkers.js:42,54`, `paymentController.js:84`, `paymentService.js:208,280,387,402` | `$expr` on `paymentExpiresAt` prevents MongoDB from using index range bounds on the expiry index. | Capture `explain("executionStats")` first; evaluate JS `new Date()` range bounds with clock-skew trade-off analysis. |
+| AUD-DOC-01 | DOCUMENTATION | MEDIUM | **CONFIRMED** | `PHASE_5_4_DATABASE_INDEX_AUDIT.md` | 5 inaccuracies confirmed: `anomalyKey`→`anomalyId`, `key`→`name`, `unsubscribeToken`→`unsubscribeTokenHash`, `adminGetAllOrders`→`adminListOrders`, `{ isApproved: 1, createdAt: -1 }` vs actual sort `{ rating: -1, createdAt: -1 }`. | Correct doc before implementing indexes. |
+
+---
+
+## 3. `AUD-DB-01` Reconciliation — Previously Proposed vs. Newly Discovered Index Candidates
+
+> [!IMPORTANT]
+> **Query-plan evidence is required before creating any index.** Do not create unverified indexes solely from source reading. Capture `explain("executionStats")` on representative data volumes first.
+>
+> **Compound index field order & range limitations:** Follow the **ESR rule (Equality → Sort → Range)**. Avoid placing two range fields expecting simultaneous tight bounds: in a B-tree compound index, only the **first** range predicate narrows the scan tightly; subsequent range fields (e.g., `startDate` + `expiryDate`, or `createdAt` + `refundInitiatedAt`) must be scanned within the first range's slice.
+
+### A. Previously Proposed Indexes from Approved Phase 5.4 Audit (`COLLSCAN` observed on `perfume_store_test`)
+1. **`Product`:** `{ collections: 1, isActive: 1 }` *(Path 1 — `COLLSCAN` observed)*
+2. **`Order` (status-filtered):** `{ orderStatus: 1, createdAt: -1 }` *(Path 2 — `SORT -> COLLSCAN` observed)*
+3. **`Order` (unfiltered recent sort):** `{ createdAt: -1 }` *(Path 2 — unfiltered admin list & dashboard recent orders)*
+4. **`User`:** `{ resetPasswordToken: 1 }` (`sparse: true`) *(Path 3 — `COLLSCAN` observed)*
+5. **`Review`:** Previously proposed `{ isApproved: 1, createdAt: -1 }` *(Path 4 — `SORT -> COLLSCAN` observed)*. **Reconciliation note:** Actual homepage feed (`reviewController.js:43-48`) sorts `{ rating: -1, createdAt: -1 }`, so verify `{ isApproved: 1, rating: -1, createdAt: -1 }` with `explain("executionStats")` before creating.
+
+### B. Newly Discovered Index Candidates (`NEEDS EXPLAIN PLAN` — NOT Confirmed Bugs)
+These paths lack a matching index in current schemas, but **have not yet been verified with `explain("executionStats")`** and are therefore classified as **optimization candidates**, not confirmed bugs:
+- **`Order` refund reconciliation** (`refundService.js:462-477`): filters `orderStatus`, `paymentStatus`, `paymentDetails.refundStatus`, `paymentDetails.refundInitiatedAt` (range).
+- **`Order` dashboard/analytics** (`dashboardController.js:35-42,191-285`): filters `paymentStatus`, `orderStatus`, `createdAt` (range), `paymentDetails.refundStatus`.
+- **`User` admin list** (`userController.js:249`): sorts `{ createdAt: -1 }`.
+- **`Review` admin list** (`reviewController.js:312-317`): filters `isApproved`, sorts `{ createdAt: -1 }`.
+- **`Coupon`** (`couponController.js:133-136,207`): filters `isActive`, `startDate` (range), `expiryDate` (range) — *multiple range conditions limitation applies*; admin list sorts `{ createdAt: -1 }`.
+- **`NewsletterSubscriber`** (`storefrontController.js:558-563`): filters `isSubscribed`, sorts `{ createdAt: -1 }`.
+- **`ContactMessage`** (`storefrontController.js:413`): filters `status`, sorts `{ createdAt: -1 }` (currently zero custom indexes).
+
+*(Note: `Order.paymentDetails.razorpayPaymentId` is tracked separately as data-integrity item `AUD-BE-17`.)*
+
+---
+
+## 4. Repository Hygiene (Not Application Defects)
+
+| ID | Category | Severity | Status | Location | Notes |
 |---|---|---|---|---|---|
-| AUD-BE-01 | SECURITY | HIGH | `sanitizeMiddleware` `req.query` sanitization is a no-op in Express 5 | CONFIRMED | `Backend/Middleware/sanitizeMiddleware.js:31` |
-| AUD-BE-02 | BUG | HIGH | Order confirmation email checks `order.discountAmount` instead of `order.discount` | CONFIRMED | `Backend/services/emailService.js:122` |
-| AUD-BE-03 | BUG | HIGH | Cancellation email reads `order.refundStatus` instead of `order.paymentDetails.refundStatus` | CONFIRMED | `Backend/services/emailService.js:159` |
-| AUD-BE-04 | BUG | HIGH | `getDashboardAnalytics` includes unpaid `Pending` Razorpay orders | CONFIRMED | `Backend/Controllers/dashboardController.js:166-168` |
-| AUD-BE-05 | DEPLOYMENT | HIGH | `validateProductionEnv()` omits Razorpay and SMTP env vars | CONFIRMED | `Backend/config/env.js:35-51` |
-| AUD-BE-06 | SECURITY | MEDIUM | `forgotPassword` has SMTP timing side-channel and returns 500 on SMTP failure | CONFIRMED | `Backend/Controllers/authController.js:262-286` |
-| AUD-BE-07 | BUG | MEDIUM | `subscribeNewsletter` awaits SMTP after DB upsert (500 even when subscribed) | CONFIRMED | `Backend/Controllers/storefrontController.js:508-526` |
-| AUD-BE-08 | BUG | MEDIUM | Invalid boolean query params silently coerced to `false` in 3 admin endpoints | CONFIRMED | `Backend/Controllers/couponController.js:206`, `reviewController.js:306`, `storefrontController.js:567` |
-| AUD-BE-09 | DATA | MEDIUM | `updateProduct` skips existence validation for `category`/`collections` IDs | CONFIRMED | `Backend/Controllers/productController.js:441-443` |
-| AUD-BE-10 | RELIABILITY | MEDIUM | Background workers skip `isStopped` inside batch loops; shutdown doesn't await in-flight jobs | CONFIRMED | `Backend/workers/backgroundWorkers.js:32-215`, `server.js:171-183` |
-| AUD-BE-11 | DATA | MEDIUM | `isRetryableTransactionError` retries non-transient `E11000` errors | CONFIRMED | `Backend/utils/transaction.js:5` |
-| AUD-BE-12 | DATA | MEDIUM | `updateVariantStock` sends restock alert emails non-atomically | CONFIRMED | `Backend/Controllers/productController.js:613-637` |
-| AUD-BE-13 | PERFORMANCE | LOW | `updateVariantStock` awaits restock email fan-out inline in HTTP request | CONFIRMED | `Backend/Controllers/productController.js:536-565` |
-| AUD-BE-14 | DATA | LOW | `orderController.js` assumes any `E11000` on Razorpay checkout is partial unique index | CONFIRMED | `Backend/Controllers/orderController.js:397` |
-| AUD-BE-15 | DATA | LOW | `Backend/Models/index.js` omits `StockAlert` export | CONFIRMED | `Backend/Models/index.js` |
-| AUD-BE-16 | DATA | LOW | Missing `Number.isInteger` schema validators on `stock`, `quantity`, `rating` | CONFIRMED | `Backend/Models/product.js`, `cart.js`, `order.js`, `review.js` |
-| AUD-BE-17 | DATA | LOW | `Order.paymentDetails.razorpayPaymentId` lacks unique index on `Order` | CONFIRMED | `Backend/Models/order.js:107-110` |
-| AUD-BE-18 | BUG | LOW | `adminUpdateContent` does not restrict arbitrary extra keys in `featuredSections` | CONFIRMED | `Backend/Controllers/storefrontController.js:258-262` |
-| AUD-FE-01 | BUG | HIGH | `AdminDashboardPage` reads `averageOrderValue` instead of `avgOrderValue` (`₹0`) | CONFIRMED | `frontend/src/pages/admin/AdminDashboardPage.jsx:232` |
-| AUD-FE-02 | BUG | HIGH | URL-prefilled coupon on `CheckoutPage` cannot be removed | CONFIRMED | `frontend/src/pages/CheckoutPage.jsx:146-153` |
-| AUD-FE-03 | BUG | MEDIUM | Silent / unhandled promise rejections in cart, wishlist, and add-to-bag handlers | CONFIRMED | `CartDrawer.jsx`, `CartPage.jsx`, `WishlistPage.jsx`, `HomePage.jsx`, `ShopPage.jsx`, `ProductDetailPage.jsx` |
-| AUD-FE-04 | BUG | MEDIUM | Storefront copy says "Free Shipping ₹999+" and hardcodes `₹999` vs `> threshold` rule | CONFIRMED | `HomePage.jsx`, `CartDrawer.jsx:10`, `ProductDetailPage.jsx:588` |
-| AUD-FE-05 | BUG | MEDIUM | `PriceDisplay` fabricates fake MRP (~30% higher) and discount badge | CONFIRMED | `frontend/src/components/PriceDisplay.jsx:6-18` |
-| AUD-FE-06 | BUG | MEDIUM | Corrupted URL (`width=1024mily`), third-party hotlinks, and `DUMMY_BESTSELLERS` fake fallback | CONFIRMED | `frontend/src/pages/HomePage.jsx:36-120,297-300` |
-| AUD-FE-07 | BUG | MEDIUM | `ProductDetailPage`: network error as 404, review draft leak, error styled green | CONFIRMED | `frontend/src/pages/ProductDetailPage.jsx:63-74,107,576` |
-| AUD-FE-08 | RELIABILITY | MEDIUM | `ErrorBoundary` inside providers / no route reset; `*` route renders `HomePage` | CONFIRMED | `frontend/src/App.jsx:108-115,390-396` |
-| AUD-FE-09 | BUG | MEDIUM | Admin forms clear `isDirty` before `await onSubmit(...)` completes | CONFIRMED | `ProductForm.jsx`, `TaxonomyForm.jsx:89`, `CouponForm.jsx:142` |
-| AUD-FE-10 | INCOMPLETE | MEDIUM | `CheckoutPage` missing Razorpay `payment.failed` event listener | CONFIRMED | `frontend/src/pages/CheckoutPage.jsx:294-335` |
-| AUD-FE-11 | BUG | LOW | Wrong link (`/shop` vs `/atelier`), duplicate `Woody` query, `Tv` icon on `HomePage` | CONFIRMED | `frontend/src/pages/HomePage.jsx:122-129,960,1070` |
-| AUD-FE-12 | BUG | LOW | Accessibility gaps in modals/pagination and missing hover image `onError` | CONFIRMED | `NotifyMeModal.jsx`, `CancelOrderModal.jsx`, `ShopPage.jsx:532,747` |
-| AUD-FE-13 | PERFORMANCE | LOW | `CartSuggestions` refetches every drawer open; suspected unused `src/assets/` files | CONFIRMED | `frontend/src/components/CartSuggestions.jsx:18`, `frontend/src/assets/` |
-| AUD-FE-14 | BUG | LOW | `CartContext` & `WishlistContext` can fire concurrent `logout()` on un-mapped 401 | CONFIRMED | `CartContext.jsx:30-37`, `WishlistContext.jsx:26-33` |
-| AUD-DB-01 | DATA | HIGH | Missing MongoDB indexes across 7 models for active query paths | CONFIRMED | `Backend/Models/*.js` |
-| AUD-DB-02 | RELIABILITY | MEDIUM | `config/db.js` lacks timeouts, pool config, retry, and lifecycle listeners | CONFIRMED | `Backend/config/db.js:1-13` |
-| AUD-DB-03 | SECURITY | MEDIUM | `.gitignore` missing patterns for DB dumps/archives/`Backend/scripts/backups/*.json` | CONFIRMED | `.gitignore:1-34` |
-| AUD-DB-04 | PERFORMANCE | MEDIUM | `$expr` on `paymentExpiresAt` prevents index range bounds | CONFIRMED | `Backend/workers/backgroundWorkers.js:38-43`, `paymentController.js:85-96` |
-| AUD-DEP-01 | DEPLOYMENT | HIGH | No hosting platform config or SPA rewrite rule (`/* -> /index.html`) | CONFIRMED | Repository root / `frontend/` / `Backend/` |
-| AUD-DEP-02 | DEPLOYMENT | HIGH | No automated full-DB backup or verified restore; Phase 5.4 Review 17 unapproved | CONFIRMED | `PHASE_5_4_BACKUP_RESTORE_PROCEDURE.md` |
-| AUD-TEST-01 | ERROR | LOW | E2E mock uses `announcementBar.isActive` instead of `enabled` | CONFIRMED | `frontend/e2e/storefront-and-admin.spec.js:354` |
-| AUD-DOC-01 | DOCUMENTATION | MEDIUM | `PHASE_5_4_DATABASE_INDEX_AUDIT.md` has 5 inaccuracies vs actual code | CONFIRMED | `PHASE_5_4_DATABASE_INDEX_AUDIT.md` |
-| AUD-DOC-02 | DOCUMENTATION | INFO | Historical Phase 4/5 report contradictions (preset status, `REL-FE-01`, test counts) | CONFIRMED | `PHASE_4*`, `PHASE_5_*` reports |
-| AUD-RISK-01 | RELIABILITY | MEDIUM | `validateEmailWithMx` external DNS lookup (6s timeout) may block legitimate forms | SUSPECTED | `Backend/utils/email.js:10-49` |
-| AUD-RISK-02 | PERFORMANCE | LOW | In-memory `express-rate-limit` store not shared across multiple instances | SUSPECTED | `Backend/server.js` |
-| AUD-RISK-03 | PERFORMANCE | LOW | Large Vite bundle (`658.04 kB`) and Lighthouse Performance `34` (Phase 3.1) | PREVIOUSLY REPORTED — NOT REVERIFIED | `frontend/dist/assets/` |
-| AUD-RISK-04 | SECURITY | LOW | 2 moderate dev-dep vulns (`nodemon`/`minimatch`) from Phase 4 report | PREVIOUSLY REPORTED — NOT REVERIFIED | `Backend/package.json` |
-| AUD-DEF-01 | INCOMPLETE | INFO | Dynamic pricing engine (intentionally deferred future feature) | CONFIRMED | Product roadmap |
-| AUD-DEF-02 | INCOMPLETE | INFO | Scent Exchange (intentionally deferred future feature) | CONFIRMED | Product roadmap |
-| AUD-EXT-01 | SECURITY | HIGH | Live Cloudinary preset 5 MB & allowed-format enforcement | NOT TESTED | Cloudinary Console / live upload |
-| AUD-EXT-02 | DEPLOYMENT | HIGH | `RAZORPAY_WEBHOOK_SECRET` & live webhook/payment/refund verification | NOT TESTED | Razorpay Dashboard / API |
-| AUD-EXT-03 | DEPLOYMENT | HIGH | Production Atlas cluster, TLS, Cloud Backup/PITR, real restore drill (`pwsh` 7.4+) | NOT TESTED | MongoDB Atlas / S3 |
-| AUD-EXT-04 | DEPLOYMENT | MEDIUM | Live SMTP delivery, SPF/DKIM, and rendered email HTML verification | NOT TESTED | SMTP provider |
-| AUD-EXT-05 | RELIABILITY | MEDIUM | Live HTTPS/TLS/HSTS termination & `X-Forwarded-For` proxy alignment | NOT TESTED | Hosting provider / CDN |
+| AUD-DB-03 | HYGIENE | MEDIUM | **PARTIALLY RESOLVED** | `.gitignore:27-33` | `.gitignore` now excludes `*.archive`, `*.archive.gz`, `*.bson`, `*.dump`, `*.gz`, and `Backend/scripts/backups/`. `Backend/scripts/backups/taxonomy-backup-2026-12-14T06-07-24-314Z.json` remains tracked in Git. **Required before untracking:** inspect file contents for any sensitive/customer/credential data before deciding whether to untrack (`git rm --cached`) or remediate exposure. |
 
 ---
 
-## Detailed Descriptions (High & Critical-Priority Confirmed Defects)
+## 5. Minor Copy Nuances on Already-Fixed Items
 
-### AUD-BE-01 — `sanitizeMiddleware` `req.query` Sanitization Is a No-Op in Express 5
-- **Category:** SECURITY | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `Backend/Middleware/sanitizeMiddleware.js:31`
-- **What / Why:** Express `5.3.0` (`node_modules/express/lib/request.js:231-243`) defines `req.query` as a getter that re-parses the query string into a **fresh object on every access**. Calling `sanitizeInPlace(req.query)` mutates a throwaway object.
-- **Expected vs Actual:** Expected query parameters to be stripped of `$`/`.`/`__proto__` keys before reaching controllers. Actual: controllers receive unsanitized `req.query` (mitigated mostly by per-controller parsers, not by the middleware).
-- **Impact:** Defense-in-depth bypass for any route reading `req.query` directly.
-- **Suggested Correction Area:** Replace/wrap query parsing or expose a sanitized `req.sanitizedQuery` object read by controllers, plus add Express 5 integration tests.
+- **`AdminDashboardPage.jsx:577`** (`AUD-FE-01`): Subtitle reads `{derived.ordersToShip} active (Pending / Confirmed / Processing)` (omits COD/Paid caveat for Pending).
+- **`AdminAnalyticsPage.jsx:319`** (`AUD-BE-04`): Revenue Trend subtitle reads `Daily non-cancelled order revenue over the last ${days} days` (inconsistent with `Placed Sales` / `active orders (COD + Paid)`).
 
-### AUD-BE-02 — Order Confirmation Email Omits Discount
-- **Category:** BUG | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `Backend/services/emailService.js:122`
-- **What / Why:** Template checks `order.discountAmount > 0`, but the `Order` schema field is `discount`.
-- **Expected vs Actual:** Coupon orders should display the discount line item; actually, it is always omitted.
-- **Impact:** Customer confusion and receipt mismatch on discounted orders.
-- **Suggested Correction Area:** Reference `order.discount` and add email-HTML unit test.
+---
 
-### AUD-BE-03 — Cancellation Email Always Displays Refund Status `Pending`
-- **Category:** BUG | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `Backend/services/emailService.js:159`
-- **What / Why:** Template reads `order.refundStatus || "Pending"`, but the schema stores it at `order.paymentDetails.refundStatus`.
-- **Impact:** Customers receive inaccurate refund status in cancellation emails.
-- **Suggested Correction Area:** Reference `order.paymentDetails?.refundStatus`.
+## 6. Deferred Deployment & External Operations (Outside Application Correctness)
 
-### AUD-BE-04 — `getDashboardAnalytics` Inflates Revenue With Unpaid `Pending` Razorpay Orders
-- **Category:** BUG | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `Backend/Controllers/dashboardController.js:166-168`
-- **What / Why:** `periodMatch` filters only `{ orderStatus: { $ne: "Cancelled" }, createdAt: { $gte: startDate } }`, omitting `paymentStatus` filtering (unlike `getDashboardStats`).
-- **Impact:** Abandoned/unpaid Razorpay orders inflate revenue, order counts, top cities, hot products, and coupon metrics.
-- **Suggested Correction Area:** Align `periodMatch` payment-status filter with `getDashboardStats`.
-
-### AUD-BE-05 — `validateProductionEnv()` Omits Razorpay & SMTP Variables
-- **Category:** DEPLOYMENT | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `Backend/config/env.js:35-51`
-- **What / Why:** Production startup validates DB, JWT, URLs, CORS, and Cloudinary, but skips `RAZORPAY_*` and `SMTP_*`/`EMAIL_FROM`.
-- **Impact:** Server can boot in production with broken payments, webhooks, and password-reset/order emails.
-- **Suggested Correction Area:** Validate Razorpay and SMTP variables in `validateProductionEnv()`.
-
-### AUD-FE-01 — Admin Dashboard AOV Always Renders `₹0`
-- **Category:** BUG | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `frontend/src/pages/admin/AdminDashboardPage.jsx:232` vs `Backend/Controllers/dashboardController.js:331-336`
-- **What / Why:** Backend returns `summary.avgOrderValue`, while `AdminDashboardPage.jsx` reads `analytics?.summary?.averageOrderValue || 0`.
-- **Impact:** Misleading business metric on the main admin dashboard.
-- **Suggested Correction Area:** Read `avgOrderValue` in `AdminDashboardPage.jsx`.
-
-### AUD-FE-02 — URL-Prefilled Coupon Cannot Be Removed on Checkout
-- **Category:** BUG | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `frontend/src/pages/CheckoutPage.jsx:146-153`
-- **What / Why:** `useEffect` watches `appliedCoupon`; removing the coupon sets it to `null`, triggering the effect to immediately re-validate and re-apply `searchParams.get("coupon")`.
-- **Impact:** Customers arriving via `?coupon=CODE` cannot remove that coupon at checkout.
-- **Suggested Correction Area:** Track whether auto-application was already attempted/dismissed (e.g. via a ref or removing `appliedCoupon` from deps).
-
-### AUD-DB-01 — Missing MongoDB Indexes on Active Query Paths
-- **Category:** DATA | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `Backend/Models/order.js`, `product.js`, `user.js`, `review.js`, `contactMessage.js`, `newsletterSubscriber.js`, `coupon.js`
-- **What / Why:** Active list/filter/sort/webhook/reconciliation queries lack matching indexes (detailed in `AURELIA_MASTER_PROJECT_AUDIT.md` and `Database & Models Auditor` findings).
-- **Impact:** Full collection scans and degraded latency/Atlas CPU as data grows.
-- **Suggested Correction Area:** Add verified compound indexes aligned with exact query filters and sort orders (correcting `PHASE_5_4_DATABASE_INDEX_AUDIT.md` first).
-
-### AUD-DEP-01 — No Hosting Configuration or SPA Rewrite Rule
-- **Category:** DEPLOYMENT | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** Repository root, `frontend/`, `Backend/`
-- **What / Why:** No `vercel.json`, `netlify.toml`, `render.yaml`, `Procfile`, or `Dockerfile` exists, and no `/* -> /index.html` rewrite rule is configured for React Router `BrowserRouter`.
-- **Impact:** Direct hits or refreshes on `/shop`, `/product/:slug`, `/orders`, or `/admin/*` return HTTP 404 on static hosts.
-- **Suggested Correction Area:** Choose hosting platform(s) and add deployment + SPA rewrite configuration.
-
-### AUD-DEP-02 — No Automated Full-DB Backup or Verified Restore Drill
-- **Category:** DEPLOYMENT | **Severity:** HIGH | **Status:** CONFIRMED
-- **Location:** `PHASE_5_4_BACKUP_RESTORE_PROCEDURE.md`
-- **What / Why:** Current verified RPO/RTO is none. Review 17 runbook passed static/mocked checks only (PS 5.1 vs target `pwsh` 7.4+) and is not approved.
-- **Impact:** Risk of unrecoverable data loss in production.
-- **Suggested Correction Area:** Independently review Phase 5.4 Review 17, enable Atlas M10+ Cloud Backup/PITR, and execute an isolated restore drill.
-
-*(All MEDIUM, LOW, INFO, SUSPECTED, DEFERRED, and NOT TESTED entries are indexed in the Summary Table above and detailed in `AURELIA_MASTER_PROJECT_AUDIT.md`.)*
+- **`AUD-DEP-01` (DEPLOYMENT):** Hosting provider selection, deployment config (`vercel.json`/`render.yaml`/`Dockerfile`/`Procfile`), and SPA fallback rewrite (`/* -> /index.html`).
+- **`AUD-DEP-02` (DEPLOYMENT):** Automated full-DB backup provisioning & verified restore drill; Phase 5.4 Review 17 runbook awaits independent review and `pwsh` 7.4+ execution.
+- **`AUD-EXT-01`–`05` (EXTERNAL VERIFICATION):** Live Cloudinary 5 MB preset, `RAZORPAY_WEBHOOK_SECRET` + live payments/webhooks/refunds, production Atlas cluster + Cloud Backup/PITR, live SMTP delivery/SPF/DKIM, HTTPS/TLS/HSTS termination.
+- **Deferred Future Features (Not Defects):** `AUD-DEF-01` (Dynamic pricing), `AUD-DEF-02` (Scent Exchange).
