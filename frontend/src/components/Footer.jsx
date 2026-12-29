@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 export default function Footer() {
     return (
-        <footer className="bg-charcoal text-on-charcoal pt-16 pb-10 border-t border-champagne-gold/30">
+        <footer className="bg-[#000] text-on-charcoal pt-16 pb-10 border-t border-champagne-gold/30">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="grid grid-cols-2 md:grid-cols-12 gap-8 pb-12 border-b border-on-charcoal/15">
                     <div className="col-span-2 md:col-span-4 flex flex-col gap-3">
