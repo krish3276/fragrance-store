@@ -33,11 +33,14 @@ const {
     stopBackgroundWorkers
 } = require("./workers/backgroundWorkers");
 const errorMiddleware = require("./Middleware/errorMiddleware");
-const { sanitizeMiddleware } = require("./Middleware/sanitizeMiddleware");
+const { parseSanitizedQuery, sanitizeMiddleware } = require("./Middleware/sanitizeMiddleware");
 const { generalApiLimiter } = require("./Middleware/rateLimitMiddleware");
 const { sendError } = require("./utils/apiResponse");
 
 const app = express();
+
+// Sanitize query strings inside Express 5's query parser (req.query is a getter)
+app.set("query parser", parseSanitizedQuery);
 
 // Apply standard HTTP security headers
 app.use(helmet());

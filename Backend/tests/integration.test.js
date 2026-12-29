@@ -29,7 +29,7 @@ const {
 const { getFrontendUrl, validateProductionEnv } = require("../config/env");
 const { isValidMediaUrl, validateMediaUrl, sanitizeMediaUrlArray } = require("../utils/mediaValidation");
 const { login: loginController } = require("../Controllers/authController");
-const { sanitizeInPlace } = require("../Middleware/sanitizeMiddleware");
+const { sanitizeInPlace, parseSanitizedQuery } = require("../Middleware/sanitizeMiddleware");
 const User = require("../Models/user");
 const Category = require("../Models/category");
 const Product = require("../Models/product");
@@ -935,7 +935,9 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
                 items: [{ name: "Oud" }]
             });
 
-            const queryRes = await fetch(`${baseUrl}/api/products?search[$ne]=oud`);
+            assert.equal(app.get("query parser"), parseSanitizedQuery);
+
+            const queryRes = await fetch(`${baseUrl}/api/products?search[$ne]=oud&%24where=1&a.b=1`);
             assert.equal(queryRes.status, 200);
         });
     });

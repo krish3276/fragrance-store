@@ -1,9 +1,10 @@
+const querystring = require("node:querystring");
+
 const BLOCKED_PROTOTYPE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
  * Recursively strips MongoDB operator keys (starting with "$" or containing ".")
- * and prototype-pollution keys in-place so Express 5 getter properties (req.query)
- * remain intact without throwing.
+ * and prototype-pollution keys in-place.
  */
 const sanitizeInPlace = (value) => {
     if (!value || typeof value !== "object" || Buffer.isBuffer(value)) {
@@ -26,14 +27,26 @@ const sanitizeInPlace = (value) => {
     }
 };
 
+/**
+ * Express 5 custom "simple" query parser.
+ * Because Express 5 defines req.query as a getter returning a freshly parsed object
+ * on every access, mutating req.query inside middleware is discarded. Sanitizing
+ * inside the query parser ensures every read of req.query receives a clean object.
+ */
+const parseSanitizedQuery = (str) => {
+    const parsed = querystring.parse(str);
+    sanitizeInPlace(parsed);
+    return parsed;
+};
+
 const sanitizeMiddleware = (req, res, next) => {
     sanitizeInPlace(req.body);
-    sanitizeInPlace(req.query);
     sanitizeInPlace(req.params);
     return next();
 };
 
 module.exports = {
     sanitizeInPlace,
+    parseSanitizedQuery,
     sanitizeMiddleware
 };
