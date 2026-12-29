@@ -47,6 +47,38 @@ const validateEmailWithMx = async (email) => {
     return normalized;
 };
 
+const DEFAULT_SMTP_CONNECTION_TIMEOUT_MS = 5000;
+const DEFAULT_SMTP_GREETING_TIMEOUT_MS = 5000;
+const DEFAULT_SMTP_SOCKET_TIMEOUT_MS = 10000;
+const MIN_SMTP_TIMEOUT_MS = 1000;
+const MAX_SMTP_TIMEOUT_MS = 30000;
+
+const parseSmtpTimeoutMs = (rawValue, defaultMs) => {
+    if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
+        return defaultMs;
+    }
+    const parsed = Number(rawValue);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+        return defaultMs;
+    }
+    return Math.min(MAX_SMTP_TIMEOUT_MS, Math.max(MIN_SMTP_TIMEOUT_MS, Math.round(parsed)));
+};
+
+const getSmtpTimeouts = () => ({
+    connectionTimeout: parseSmtpTimeoutMs(
+        process.env.SMTP_CONNECTION_TIMEOUT_MS,
+        DEFAULT_SMTP_CONNECTION_TIMEOUT_MS
+    ),
+    greetingTimeout: parseSmtpTimeoutMs(
+        process.env.SMTP_GREETING_TIMEOUT_MS,
+        DEFAULT_SMTP_GREETING_TIMEOUT_MS
+    ),
+    socketTimeout: parseSmtpTimeoutMs(
+        process.env.SMTP_SOCKET_TIMEOUT_MS,
+        DEFAULT_SMTP_SOCKET_TIMEOUT_MS
+    )
+});
+
 let cachedTransporter = null;
 
 const getTransporter = () => {
@@ -58,10 +90,14 @@ const getTransporter = () => {
         return null;
     }
 
+    const timeouts = getSmtpTimeouts();
     cachedTransporter = nodemailer.createTransport({
         host: process.env.SMTP_HOST,
         port: Number(process.env.SMTP_PORT || 587),
         secure: String(process.env.SMTP_SECURE || "false").toLowerCase() === "true",
+        connectionTimeout: timeouts.connectionTimeout,
+        greetingTimeout: timeouts.greetingTimeout,
+        socketTimeout: timeouts.socketTimeout,
         auth: {
             user: process.env.SMTP_USER,
             pass: process.env.SMTP_PASS
@@ -94,4 +130,4 @@ const sendEmail = async ({ to, subject, text, html }) => {
     });
 };
 
-module.exports = { sendEmail, validateEmailWithMx };
+module.exports = { sendEmail, validateEmailWithMx, getSmtpTimeouts, parseSmtpTimeoutMs };

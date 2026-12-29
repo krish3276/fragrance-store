@@ -260,9 +260,12 @@ const forgotPassword = async (req, res, next) => {
         const normalizedEmail = await validateEmailWithMx(email);
         const user = await User.findOne({ email: normalizedEmail, isActive: { $ne: false } });
 
+        // Generate token material on both paths to keep CPU work comparable
+        // (Note: DB updateOne still differentiates existing accounts; Stage 1 does not claim full timing elimination.)
+        const rawToken = crypto.randomBytes(32).toString("hex");
+        const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+
         if (user) {
-            const rawToken = crypto.randomBytes(32).toString("hex");
-            const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
             const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
             await User.updateOne(
@@ -278,12 +281,21 @@ const forgotPassword = async (req, res, next) => {
             const frontendBaseUrl = getFrontendUrl();
             const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
 
-            await sendEmail({
-                to: user.email,
-                subject: "Password Reset Request",
-                text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
-                html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
-            });
+            // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 200.
+            // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
+            Promise.resolve()
+                .then(() =>
+                    sendEmail({
+                        to: user.email,
+                        subject: "Password Reset Request",
+                        text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
+                        html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
+                    })
+                )
+                .catch((mailErr) => {
+                    const errTag = mailErr?.code || mailErr?.name || "UNKNOWN_ERROR";
+                    console.error(`[ERROR] Password reset email dispatch failed (${errTag})`);
+                });
         }
 
         return sendSuccess(res, {
