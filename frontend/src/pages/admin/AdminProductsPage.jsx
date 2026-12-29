@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
     AlertTriangle,
     ChevronLeft,
@@ -20,6 +20,7 @@ import { optimizeCloudinaryUrl } from "../../utils/imageUrl";
 
 export default function AdminProductsPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { logout } = useAuth();
 
     const [products, setProducts] = useState([]);
@@ -39,6 +40,13 @@ export default function AdminProductsPage() {
     const [actionMessage, setActionMessage] = useState({ type: "", text: "" });
     const [confirmTarget, setConfirmTarget] = useState(null);
     const [togglingId, setTogglingId] = useState("");
+
+    useEffect(() => {
+        if (location.state?.actionMessage) {
+            setActionMessage(location.state.actionMessage);
+            navigate(location.pathname, { replace: true, state: {} });
+        }
+    }, [location.pathname, location.state, navigate]);
 
     useEffect(() => {
         API.get("/admin/categories")

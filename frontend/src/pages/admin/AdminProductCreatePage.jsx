@@ -13,10 +13,15 @@ export default function AdminProductCreatePage() {
         setSubmitting(true);
         setServerError("");
         try {
-            const res = await API.post("/admin/products", payload);
-            const createdId = res.data?.data?.product?._id;
-            navigate(createdId ? `/admin/products/${createdId}/edit` : "/admin/products", {
-                replace: true
+            await API.post("/admin/products", payload);
+            navigate("/admin/products", {
+                replace: true,
+                state: {
+                    actionMessage: {
+                        type: "success",
+                        text: "Product created successfully."
+                    }
+                }
             });
         } catch (err) {
             setServerError(

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
 import API from "../../api/api";
 import ProductForm from "../../components/admin/ProductForm";
 
@@ -13,7 +13,6 @@ export default function AdminProductEditPage() {
     const [loadError, setLoadError] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [serverError, setServerError] = useState("");
-    const [saveSuccess, setSaveSuccess] = useState("");
 
     const fetchProduct = useCallback(async () => {
         setLoading(true);
@@ -35,11 +34,17 @@ export default function AdminProductEditPage() {
     const handleUpdateProduct = async (payload) => {
         setSubmitting(true);
         setServerError("");
-        setSaveSuccess("");
         try {
             await API.put(`/admin/products/${productId}`, payload);
-            await fetchProduct();
-            setSaveSuccess("Product changes saved successfully.");
+            navigate("/admin/products", {
+                replace: true,
+                state: {
+                    actionMessage: {
+                        type: "success",
+                        text: "Product changes saved successfully."
+                    }
+                }
+            });
         } catch (err) {
             setServerError(err.response?.data?.message || "Failed to update product.");
         } finally {
@@ -102,13 +107,6 @@ export default function AdminProductEditPage() {
                     View on Storefront ↗
                 </Link>
             </div>
-
-            {saveSuccess && (
-                <div className="max-w-5xl px-4 py-3 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>{saveSuccess}</span>
-                </div>
-            )}
 
             <ProductForm
                 key={product.updatedAt || product._id}
