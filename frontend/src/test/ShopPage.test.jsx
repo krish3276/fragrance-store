@@ -94,4 +94,59 @@ describe("ShopPage URL filter synchronization", () => {
             expect(screen.getByTestId("location-search").textContent).toContain("category=eau-de-parfum");
         });
     });
+
+    it("re-fetches /products when clicking Retry after a fetch error", async () => {
+        const user = userEvent.setup();
+        let productAttempts = 0;
+
+        API.get.mockImplementation((url) => {
+            if (url === "/categories") {
+                return Promise.resolve({ data: { data: { categories: [] } } });
+            }
+            if (url === "/collections") {
+                return Promise.resolve({ data: { data: { collections: [] } } });
+            }
+            if (url.startsWith("/products")) {
+                productAttempts += 1;
+                if (productAttempts === 1) {
+                    return Promise.reject({
+                        response: { data: { message: "Network failure" } }
+                    });
+                }
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            products: [
+                                {
+                                    _id: "p1",
+                                    name: "Royal Oud",
+                                    slug: "royal-oud",
+                                    fragranceFamily: "Woody",
+                                    gender: "Unisex",
+                                    images: [],
+                                    variants: [{ _id: "v1", size: "50ml", price: 149900, stock: 5 }]
+                                }
+                            ]
+                        },
+                        meta: { page: 1, limit: 12, total: 1, totalPages: 1 }
+                    }
+                });
+            }
+            return Promise.resolve({ data: { data: {} } });
+        });
+
+        render(
+            <MemoryRouter initialEntries={["/shop"]}>
+                <ShopPage />
+            </MemoryRouter>
+        );
+
+        expect(await screen.findByText("Network failure")).toBeInTheDocument();
+        expect(productAttempts).toBe(1);
+
+        await user.click(screen.getByRole("button", { name: /^Retry$/i }));
+
+        expect(await screen.findByText("Royal Oud")).toBeInTheDocument();
+        expect(productAttempts).toBe(2);
+    });
 });

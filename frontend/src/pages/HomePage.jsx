@@ -29,6 +29,7 @@ import heroBannerImg from "../assets/hero-banner.jpg";
 import atelierCraftImg from "../assets/atelier-craft.jpg";
 import discoverySetImg from "../assets/discovery-set.jpg";
 import PriceDisplay from "../components/PriceDisplay";
+import ProductRating from "../components/ProductRating";
 import NotifyMeModal from "../components/NotifyMeModal";
 
 const EASE_LUXURY = [0.22, 1, 0.36, 1];
@@ -38,7 +39,7 @@ const DUMMY_IMAGES = {
     offer2: discoverySetImg,
     cat1: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRuvfNMsiekyzaIdY6wQ6yQf1xTB3AS0om_Z0Z4mVK8mD-S9gmHxwPEfKk3&s=10",
     cat2: "https://encrypted-tbn1.gstatic.com/shopping?q=tbn:ANd9GcS38k-ki0IZKOaO11fwq1yHRsrjC1a_BbzFT9Ba3Tse-oBF5qvqw5bGNKbobjq67I2vdznH1TbK4KnIeSQ3dii4x05Co_ynz1xyx3jsMHV8WpiTaF3vCGkhOA",
-    cat3: "https://luxaro.co.uk/cdn/shop/files/citrusy-fresh-style-designer-inspired-perfumes-luxaro-orange-lemon-elemi.jpg?v=1769199229&width=1024mily",
+    cat3: "https://luxaro.co.uk/cdn/shop/files/citrusy-fresh-style-designer-inspired-perfumes-luxaro-orange-lemon-elemi.jpg?v=1769199229&width=1024",
     cat4: "https://assets.myntassets.com/w_412,q_50,,dpr_3,fl_progressive,f_webp/assets/images/2026/OCTOBER/29/f34d55eceb2142e7a2bd59a18feda378.jpg",
     cat5: atelierCraftImg,
     cat6: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTypaSwN9ikxPALDJJTGNnAuBmQkvzab585n_3WjGfaCg&s=10",
@@ -64,13 +65,10 @@ const DUMMY_BESTSELLERS = [
         slug: "royal-oud",
         gender: "Unisex",
         fragranceFamily: "Woody",
-        rating: "4.9",
-        reviewsCount: "2,410",
         badge: "Best Seller",
         tags: ["Extrait", "Unisex", "50ml"],
         images: [DUMMY_IMAGES.cat1, DUMMY_IMAGES.cat4],
-        variants: [{ _id: "pv-1", size: "50ml", price: 149900, stock: 25 }],
-        compareAtPrice: 199900
+        variants: [{ _id: "pv-1", size: "50ml", price: 149900, stock: 25 }]
     },
     {
         _id: "preview-2",
@@ -79,13 +77,10 @@ const DUMMY_BESTSELLERS = [
         slug: "midnight-amber",
         gender: "Unisex",
         fragranceFamily: "Oriental",
-        rating: "4.8",
-        reviewsCount: "1,860",
         badge: "Best Seller",
         tags: ["Long Lasting", "Saffron", "50ml"],
         images: [DUMMY_IMAGES.offer1, DUMMY_IMAGES.cat2],
-        variants: [{ _id: "pv-2", size: "50ml", price: 179900, stock: 20 }],
-        compareAtPrice: 229900
+        variants: [{ _id: "pv-2", size: "50ml", price: 179900, stock: 20 }]
     },
     {
         _id: "preview-3",
@@ -94,13 +89,10 @@ const DUMMY_BESTSELLERS = [
         slug: "gulab-e-khas",
         gender: "Women",
         fragranceFamily: "Floral",
-        rating: "4.8",
-        reviewsCount: "1,340",
         badge: "New Arrival",
         tags: ["Damask Rose", "Mogra", "50ml"],
         images: [DUMMY_IMAGES.cat6, DUMMY_IMAGES.offer2],
-        variants: [{ _id: "pv-3", size: "50ml", price: 129900, stock: 18 }],
-        compareAtPrice: 169900
+        variants: [{ _id: "pv-3", size: "50ml", price: 129900, stock: 18 }]
     },
     {
         _id: "preview-4",
@@ -109,13 +101,10 @@ const DUMMY_BESTSELLERS = [
         slug: "cedar-bergamot",
         gender: "Men",
         fragranceFamily: "Fresh",
-        rating: "4.7",
-        reviewsCount: "980",
         badge: "Best Seller",
         tags: ["Everyday", "Crisp Citrus", "50ml"],
         images: [DUMMY_IMAGES.cat3, DUMMY_IMAGES.cat5],
-        variants: [{ _id: "pv-4", size: "50ml", price: 119900, stock: 30 }],
-        compareAtPrice: 159900
+        variants: [{ _id: "pv-4", size: "50ml", price: 119900, stock: 30 }]
     }
 ];
 
@@ -842,6 +831,12 @@ export default function HomePage() {
                                             {product.badge || (product.isFeatured ? "Best Seller" : product.gender)}
                                         </span>
 
+                                        <ProductRating
+                                            avgRating={product.avgRating}
+                                            totalReviews={product.totalReviews}
+                                            className="absolute bottom-3 left-3"
+                                        />
+
                                         <button
                                             type="button"
                                             onClick={() => handleToggleWishlist(product)}
@@ -854,12 +849,6 @@ export default function HomePage() {
 
                                     <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                                         <div className="flex flex-col gap-2">
-                                            <div className="flex items-center gap-1 text-xs tabular-nums">
-                                                <Star className="w-3.5 h-3.5 fill-champagne-gold text-champagne-gold" />
-                                                <span className="font-medium text-on-surface">{product.rating || "4.8"}</span>
-                                                <span className="text-on-surface-variant">({product.reviewsCount || "120+"})</span>
-                                            </div>
-
                                             <Link to={product.isPreview ? "/shop" : `/product/${product.slug}`}>
                                                 <h3 className="font-headline text-2xl font-semibold text-on-surface group-hover:text-primary-text transition-colors">
                                                     {product.name}
@@ -1236,11 +1225,10 @@ export default function HomePage() {
                                                     {[1, 2, 3, 4, 5].map((s) => (
                                                         <Star
                                                             key={s}
-                                                            className={`w-3.5 h-3.5 ${
-                                                                s <= (rev.rating || 5)
-                                                                    ? "fill-champagne-gold text-champagne-gold"
-                                                                    : "text-outline-variant"
-                                                            }`}
+                                                            className={`w-3.5 h-3.5 ${s <= (rev.rating || 5)
+                                                                ? "fill-champagne-gold text-champagne-gold"
+                                                                : "text-outline-variant"
+                                                                }`}
                                                         />
                                                     ))}
                                                 </div>

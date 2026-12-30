@@ -18,6 +18,7 @@ import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import ShopFilterSidebar from "../components/ShopFilterSidebar";
 import PriceDisplay from "../components/PriceDisplay";
+import ProductRating from "../components/ProductRating";
 import NotifyMeModal from "../components/NotifyMeModal";
 import heroBannerImg from "../assets/hero-banner.jpg";
 import { optimizeCloudinaryUrl } from "../utils/imageUrl";
@@ -45,6 +46,7 @@ export default function ShopPage() {
     const [collections, setCollections] = useState([]);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState("");
+    const [retryTick, setRetryTick] = useState(0);
     const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [addingId, setAddingId] = useState(null);
     const [notifyTarget, setNotifyTarget] = useState(null);
@@ -154,7 +156,7 @@ export default function ShopPage() {
         return () => {
             mounted = false;
         };
-    }, [search, category, collection, gender, fragranceFamily, minPrice, maxPrice, sort, page]);
+    }, [search, category, collection, gender, fragranceFamily, minPrice, maxPrice, sort, page, retryTick]);
 
     const updateFilter = (updates, resetPage = true) => {
         const next = new URLSearchParams(searchParams);
@@ -509,7 +511,7 @@ export default function ShopPage() {
                                 <p className="text-sm font-medium text-[#991B1B]">{fetchError}</p>
                                 <button
                                     type="button"
-                                    onClick={() => updateFilter({}, false)}
+                                    onClick={() => setRetryTick((t) => t + 1)}
                                     className="px-5 py-2 rounded-sm bg-charcoal text-on-charcoal text-xs font-semibold uppercase tracking-wider cursor-pointer"
                                 >
                                     Retry
@@ -591,6 +593,12 @@ export default function ShopPage() {
                                                             />
                                                         )}
                                                     </Link>
+
+                                                    <ProductRating
+                                                        avgRating={product.avgRating}
+                                                        totalReviews={product.totalReviews}
+                                                        className="absolute bottom-2.5 left-2.5"
+                                                    />
 
                                                     <button
                                                         type="button"

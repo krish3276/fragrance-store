@@ -183,6 +183,40 @@ const listProducts = async (req, res, next) => {
             total = count;
         }
 
+        if (products.length > 0) {
+            const productIds = products.map((p) => p._id);
+            const reviewStats = await Review.aggregate([
+                { $match: { product: { $in: productIds }, isApproved: true } },
+                {
+                    $group: {
+                        _id: "$product",
+                        avgRating: { $avg: "$rating" },
+                        totalReviews: { $sum: 1 }
+                    }
+                }
+            ]);
+
+            const statsMap = new Map(
+                reviewStats.map((stat) => [
+                    String(stat._id),
+                    {
+                        avgRating: Number(stat.avgRating.toFixed(2)),
+                        totalReviews: stat.totalReviews
+                    }
+                ])
+            );
+
+            products = products.map((p) => {
+                const obj = typeof p.toObject === "function" ? p.toObject() : p;
+                const stat = statsMap.get(String(obj._id));
+                return {
+                    ...obj,
+                    avgRating: stat ? stat.avgRating : 0,
+                    totalReviews: stat ? stat.totalReviews : 0
+                };
+            });
+        }
+
         return sendSuccess(res, {
             statusCode: 200,
             message: "Products fetched successfully",
