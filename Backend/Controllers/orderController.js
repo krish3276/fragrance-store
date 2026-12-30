@@ -466,15 +466,36 @@ const getMyOrders = async (req, res, next) => {
             );
         }
 
-        const [orders, total] = await Promise.all([
+        const [orders, total, statusAgg] = await Promise.all([
             Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-            Order.countDocuments(filter)
+            Order.countDocuments(filter),
+            Order.aggregate([
+                { $match: { user: req.userId } },
+                { $group: { _id: "$orderStatus", count: { $sum: 1 } } }
+            ])
         ]);
+
+        const countsByStatus = new Map(statusAgg.map((row) => [row._id, row.count]));
+        const inProgress = ["Pending", "Confirmed", "Processing", "Shipped"].reduce(
+            (sum, s) => sum + (countsByStatus.get(s) || 0),
+            0
+        );
+        const delivered = countsByStatus.get("Delivered") || 0;
+        const cancelled = countsByStatus.get("Cancelled") || 0;
+        const summaryTotal = Array.from(countsByStatus.values()).reduce((sum, c) => sum + c, 0);
 
         return sendSuccess(res, {
             statusCode: 200,
             message: "Orders fetched successfully",
-            data: { orders },
+            data: {
+                orders,
+                summary: {
+                    total: summaryTotal,
+                    inProgress,
+                    delivered,
+                    cancelled
+                }
+            },
             meta: buildMeta(page, limit, total)
         });
     } catch (error) {

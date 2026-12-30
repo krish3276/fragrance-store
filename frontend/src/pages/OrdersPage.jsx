@@ -29,6 +29,8 @@ import {
     isOrderCancellable
 } from "../utils/orderHelpers";
 
+const ORDERS_PAGE_LIMIT = 20;
+
 const FILTER_TABS = [
     { key: "all", label: "All Orders" },
     { key: "in_progress", label: "In Progress" },
@@ -42,8 +44,13 @@ export default function OrdersPage() {
     const placedOrderNumber = searchParams.get("placed");
 
     const [orders, setOrders] = useState([]);
+    const [page, setPage] = useState(1);
+    const [meta, setMeta] = useState({ page: 1, limit: ORDERS_PAGE_LIMIT, total: 0, totalPages: 1 });
+    const [serverSummary, setServerSummary] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [fetchError, setFetchError] = useState("");
+    const [loadMoreError, setLoadMoreError] = useState("");
 
     const [activeFilter, setActiveFilter] = useState("all");
     const [searchQuery, setSearchQuery] = useState("");
@@ -55,37 +62,72 @@ export default function OrdersPage() {
     const [cancelError, setCancelError] = useState("");
     const [actionSuccess, setActionSuccess] = useState("");
 
-    const fetchOrders = useCallback(async () => {
+    const fetchOrders = useCallback(async (pageToLoad = 1, { append = false } = {}) => {
         if (!user) {
             setLoading(false);
             return;
         }
-        setLoading(true);
-        setFetchError("");
+        if (append) {
+            setLoadingMore(true);
+            setLoadMoreError("");
+        } else {
+            setLoading(true);
+            setFetchError("");
+            setLoadMoreError("");
+        }
         try {
-            const res = await API.get("/orders?page=1&limit=50");
-            setOrders(res.data?.data?.orders || []);
+            const res = await API.get(`/orders?page=${pageToLoad}&limit=${ORDERS_PAGE_LIMIT}`);
+            const incoming = res.data?.data?.orders || [];
+            const nextMeta = res.data?.meta || {
+                page: pageToLoad,
+                limit: ORDERS_PAGE_LIMIT,
+                total: incoming.length,
+                totalPages: 1
+            };
+            const nextSummary = res.data?.data?.summary || null;
+
+            setOrders((prev) => {
+                if (!append) return incoming;
+                const seen = new Set(prev.map((o) => String(o._id)));
+                return [...prev, ...incoming.filter((o) => !seen.has(String(o._id)))];
+            });
+            setPage(nextMeta.page || pageToLoad);
+            setMeta(nextMeta);
+            if (nextSummary) setServerSummary(nextSummary);
         } catch (err) {
-            setFetchError(err.response?.data?.message || "Could not load your orders right now.");
-            setOrders([]);
+            const msg = err.response?.data?.message || "Could not load your orders right now.";
+            if (append) {
+                setLoadMoreError(msg);
+            } else {
+                setFetchError(msg);
+                setOrders([]);
+                setServerSummary(null);
+            }
         } finally {
-            setLoading(false);
+            if (append) {
+                setLoadingMore(false);
+            } else {
+                setLoading(false);
+            }
         }
     }, [user]);
 
     useEffect(() => {
         if (!authLoading) {
-            fetchOrders();
+            fetchOrders(1, { append: false });
         }
     }, [authLoading, fetchOrders]);
 
     const summary = useMemo(() => {
-        const total = orders.length;
+        if (serverSummary) return serverSummary;
+        const total = meta.total > 0 ? meta.total : orders.length;
         const inProgress = orders.filter((o) => IN_PROGRESS_STATUSES.includes(o.orderStatus)).length;
         const delivered = orders.filter((o) => o.orderStatus === "Delivered").length;
         const cancelled = orders.filter((o) => o.orderStatus === "Cancelled").length;
         return { total, inProgress, delivered, cancelled };
-    }, [orders]);
+    }, [serverSummary, meta.total, orders]);
+
+    const hasMore = page < (meta.totalPages || 1);
 
     const latestTrackableOrder = useMemo(
         () => orders.find((o) => IN_PROGRESS_STATUSES.includes(o.orderStatus)) || orders[0] || null,
@@ -129,7 +171,7 @@ export default function OrdersPage() {
             const cancelledNum = cancelTarget.orderNumber;
             setCancelTarget(null);
             setActionSuccess(`Order ${cancelledNum} has been cancelled.`);
-            await fetchOrders();
+            await fetchOrders(1, { append: false });
         } catch (err) {
             setCancelError(err.response?.data?.message || "Unable to cancel this order.");
         } finally {
@@ -353,7 +395,7 @@ export default function OrdersPage() {
                         <p className="text-xs sm:text-sm text-on-surface-variant">{fetchError}</p>
                         <button
                             type="button"
-                            onClick={fetchOrders}
+                            onClick={() => fetchOrders(1, { append: false })}
                             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary text-xs font-semibold uppercase tracking-wider cursor-pointer"
                         >
                             <RefreshCw className="w-3.5 h-3.5" />
@@ -643,6 +685,29 @@ export default function OrdersPage() {
                                 </article>
                             );
                         })}
+
+                        {(hasMore || orders.length > 0) && meta.total > orders.length && (
+                            <div className="pt-2 flex flex-col items-center gap-3">
+                                <p className="text-xs text-on-surface-variant tabular-nums">
+                                    Showing {orders.length} of {meta.total} orders
+                                </p>
+                                {loadMoreError && (
+                                    <p className="text-xs text-[#991B1B]" role="alert">
+                                        {loadMoreError}
+                                    </p>
+                                )}
+                                {hasMore && (
+                                    <button
+                                        type="button"
+                                        disabled={loadingMore}
+                                        onClick={() => fetchOrders(page + 1, { append: true })}
+                                        className="px-6 py-2.5 rounded-sm border border-outline-variant bg-surface-container-lowest hover:border-charcoal text-on-surface font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                    >
+                                        {loadingMore ? "Loading..." : "Load More Orders"}
+                                    </button>
+                                )}
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

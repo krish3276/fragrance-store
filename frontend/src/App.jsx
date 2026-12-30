@@ -23,6 +23,7 @@ const OrderDetailPage = lazy(() => import("./pages/OrderDetailPage"));
 const AccountPage = lazy(() => import("./pages/AccountPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 const AdminRoute = lazy(() => import("./components/admin/AdminRoute"));
 const AdminLayout = lazy(() => import("./components/admin/AdminLayout"));
@@ -46,7 +47,6 @@ const AdminContentPage = lazy(() => import("./pages/admin/AdminContentPage"));
 const AdminCustomersPage = lazy(() => import("./pages/admin/AdminCustomersPage"));
 const AdminCustomerDetailPage = lazy(() => import("./pages/admin/AdminCustomerDetailPage"));
 const AdminReviewsPage = lazy(() => import("./pages/admin/AdminReviewsPage"));
-const AdminSectionPlaceholder = lazy(() => import("./pages/admin/AdminSectionPlaceholder"));
 
 function RouteFallback() {
     return (
@@ -369,10 +369,7 @@ export default function App() {
                                                 ) : item.path === "/admin/content" ? (
                                                     <AdminContentPage />
                                                 ) : (
-                                                    <AdminSectionPlaceholder
-                                                        title={item.label}
-                                                        subtitle={item.subtitle}
-                                                    />
+                                                    <Navigate to="/admin/dashboard" replace />
                                                 )}
                                             </AdminLayout>
                                         </AdminRoute>
@@ -380,10 +377,18 @@ export default function App() {
                                 />
                             ))}
                             <Route
+                                path="/admin/*"
+                                element={
+                                    <AdminRoute>
+                                        <Navigate to="/admin/dashboard" replace />
+                                    </AdminRoute>
+                                }
+                            />
+                            <Route
                                 path="*"
                                 element={
                                     <StorefrontRoute>
-                                        <HomePage />
+                                        <NotFoundPage />
                                     </StorefrontRoute>
                                 }
                             />
