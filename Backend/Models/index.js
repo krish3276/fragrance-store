@@ -15,6 +15,7 @@ const SiteContent = require("./siteContent");
 const StoreSettings = require("./storeSettings");
 const ContactMessage = require("./contactMessage");
 const NewsletterSubscriber = require("./newsletterSubscriber");
+const StockAlert = require("./stockAlert");
 
 module.exports = {
     User,
@@ -33,5 +34,6 @@ module.exports = {
     SiteContent,
     StoreSettings,
     ContactMessage,
-    NewsletterSubscriber
+    NewsletterSubscriber,
+    StockAlert
 };

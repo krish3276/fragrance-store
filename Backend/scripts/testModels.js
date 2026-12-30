@@ -13,7 +13,16 @@ const {
     Wishlist,
     Order,
     Review,
-    Coupon
+    Coupon,
+    Counter,
+    CouponUsage,
+    PaymentAnomaly,
+    WebhookEvent,
+    SiteContent,
+    StoreSettings,
+    ContactMessage,
+    NewsletterSubscriber,
+    StockAlert
 } = require("../Models");
 
 const EXPECTED_TEST_DB = "perfume_store_test";
@@ -29,7 +38,16 @@ const createdIds = {
     Wishlist: [],
     Order: [],
     Review: [],
-    Coupon: []
+    Coupon: [],
+    Counter: [],
+    CouponUsage: [],
+    PaymentAnomaly: [],
+    WebhookEvent: [],
+    SiteContent: [],
+    StoreSettings: [],
+    ContactMessage: [],
+    NewsletterSubscriber: [],
+    StockAlert: []
 };
 
 const results = {
@@ -41,7 +59,16 @@ const results = {
     Wishlist: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
     Order: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
     Review: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
-    Coupon: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" }
+    Coupon: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    Counter: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    CouponUsage: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    PaymentAnomaly: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    WebhookEvent: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    SiteContent: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    StoreSettings: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    ContactMessage: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    NewsletterSubscriber: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" },
+    StockAlert: { creation: "NOT TESTED", validation: "NOT TESTED", retrieval: "NOT TESTED", relationships: "NOT TESTED" }
 };
 
 const failures = [];
@@ -133,12 +160,30 @@ async function connectTestDB() {
         Wishlist.createIndexes(),
         Order.createIndexes(),
         Review.createIndexes(),
-        Coupon.createIndexes()
+        Coupon.createIndexes(),
+        Counter.createIndexes(),
+        CouponUsage.createIndexes(),
+        PaymentAnomaly.createIndexes(),
+        WebhookEvent.createIndexes(),
+        SiteContent.createIndexes(),
+        StoreSettings.createIndexes(),
+        ContactMessage.createIndexes(),
+        NewsletterSubscriber.createIndexes(),
+        StockAlert.createIndexes()
     ]);
 }
 
 async function cleanupTestRecords() {
     const modelMap = {
+        StockAlert,
+        NewsletterSubscriber,
+        ContactMessage,
+        StoreSettings,
+        SiteContent,
+        WebhookEvent,
+        PaymentAnomaly,
+        CouponUsage,
+        Counter,
         Review,
         Order,
         Wishlist,
@@ -749,6 +794,370 @@ async function main() {
             assert.strictEqual(populated.user.name, `${RUN_ID}_User`);
             assert.strictEqual(populated.product.name, `${RUN_ID}_Royal_Oud`);
         });
+
+        // 10. COUNTER
+        let testCounter;
+        await runStep("Counter", "creation", async () => {
+            testCounter = track("Counter", await Counter.create({ name: `${RUN_ID}_orders` }));
+            assert.strictEqual(testCounter.seq, 0);
+        });
+
+        await runStep("Counter", "retrieval", async () => {
+            const updated = await Counter.findOneAndUpdate(
+                { _id: testCounter._id },
+                { $inc: { seq: 1 } },
+                { new: true }
+            );
+            assert.strictEqual(updated.seq, 1);
+        });
+
+        await runStep("Counter", "validation", async () => {
+            await expectValidationError(Counter.create({}), "Counter missing name");
+            await expectDuplicateKeyError(
+                Counter.create({ name: `${RUN_ID}_orders` }),
+                "Counter duplicate name"
+            );
+        });
+        results.Counter.relationships = "PASS";
+
+        // 11. COUPON USAGE
+        let testCouponUsage;
+        await runStep("CouponUsage", "creation", async () => {
+            testCouponUsage = track(
+                "CouponUsage",
+                await CouponUsage.create({
+                    coupon: testCoupon._id,
+                    user: testUser._id,
+                    count: 1
+                })
+            );
+            assert.strictEqual(testCouponUsage.count, 1);
+        });
+
+        await runStep("CouponUsage", "retrieval", async () => {
+            const found = await CouponUsage.findOne({ coupon: testCoupon._id, user: testUser._id });
+            assert.ok(found, "CouponUsage should be retrievable by (coupon, user)");
+        });
+
+        await runStep("CouponUsage", "validation", async () => {
+            await expectValidationError(
+                CouponUsage.create({ coupon: testCoupon._id, user: testUser._id, count: -1 }),
+                "CouponUsage negative count"
+            );
+            await expectDuplicateKeyError(
+                CouponUsage.create({ coupon: testCoupon._id, user: testUser._id, count: 1 }),
+                "CouponUsage duplicate (coupon, user)"
+            );
+        });
+
+        await runStep("CouponUsage", "relationships", async () => {
+            const populated = await CouponUsage.findById(testCouponUsage._id)
+                .populate("coupon")
+                .populate("user");
+            assert.strictEqual(populated.coupon.code, testCoupon.code);
+            assert.strictEqual(populated.user.email, `${RUN_ID}_user@example.com`.toLowerCase());
+        });
+
+        // 12. PAYMENT ANOMALY
+        let testAnomaly;
+        await runStep("PaymentAnomaly", "creation", async () => {
+            testAnomaly = track(
+                "PaymentAnomaly",
+                await PaymentAnomaly.create({
+                    anomalyId: `${RUN_ID}_anom_1`,
+                    type: "AMOUNT_OR_CURRENCY_MISMATCH",
+                    orderId: testOrder._id,
+                    orderNumber: testOrder.orderNumber,
+                    razorpayPaymentId: `${RUN_ID}_pay_1`,
+                    expectedAmount: 269820,
+                    capturedAmount: 250000,
+                    currency: "inr"
+                })
+            );
+            assert.strictEqual(testAnomaly.refundStatus, "Pending");
+            assert.strictEqual(testAnomaly.currency, "INR");
+        });
+
+        await runStep("PaymentAnomaly", "retrieval", async () => {
+            const found = await PaymentAnomaly.findOne({ anomalyId: `${RUN_ID}_anom_1` });
+            assert.ok(found, "PaymentAnomaly should be retrievable by anomalyId");
+        });
+
+        await runStep("PaymentAnomaly", "validation", async () => {
+            await expectValidationError(
+                PaymentAnomaly.create({
+                    anomalyId: `${RUN_ID}_anom_bad`,
+                    type: "UNKNOWN_TYPE",
+                    razorpayPaymentId: `${RUN_ID}_pay_bad`,
+                    capturedAmount: 1000,
+                    currency: "INR"
+                }),
+                "PaymentAnomaly invalid type enum"
+            );
+            await expectValidationError(
+                PaymentAnomaly.create({
+                    anomalyId: `${RUN_ID}_anom_dec`,
+                    type: "DUPLICATE_CAPTURE",
+                    razorpayPaymentId: `${RUN_ID}_pay_dec`,
+                    capturedAmount: 10.5,
+                    currency: "INR"
+                }),
+                "PaymentAnomaly non-integer capturedAmount"
+            );
+            await expectDuplicateKeyError(
+                PaymentAnomaly.create({
+                    anomalyId: `${RUN_ID}_anom_dup`,
+                    type: "DUPLICATE_CAPTURE",
+                    razorpayPaymentId: `${RUN_ID}_pay_1`,
+                    capturedAmount: 250000,
+                    currency: "INR"
+                }),
+                "PaymentAnomaly duplicate razorpayPaymentId"
+            );
+        });
+
+        await runStep("PaymentAnomaly", "relationships", async () => {
+            const populated = await PaymentAnomaly.findById(testAnomaly._id).populate("orderId");
+            assert.strictEqual(populated.orderId.orderNumber, testOrder.orderNumber);
+        });
+
+        // 13. WEBHOOK EVENT
+        let testWebhookEvent;
+        await runStep("WebhookEvent", "creation", async () => {
+            testWebhookEvent = track(
+                "WebhookEvent",
+                await WebhookEvent.create({
+                    eventId: `${RUN_ID}_evt_1`,
+                    eventType: "payment.captured",
+                    orderId: testOrder._id,
+                    normalizedPayload: { amount: 269820 }
+                })
+            );
+            assert.strictEqual(testWebhookEvent.status, "Received");
+            assert.strictEqual(testWebhookEvent.attempts, 0);
+        });
+
+        await runStep("WebhookEvent", "retrieval", async () => {
+            const found = await WebhookEvent.findOne({ eventId: `${RUN_ID}_evt_1` });
+            assert.ok(found, "WebhookEvent should be retrievable by eventId");
+        });
+
+        await runStep("WebhookEvent", "validation", async () => {
+            await expectValidationError(
+                WebhookEvent.create({
+                    eventId: `${RUN_ID}_evt_bad`,
+                    eventType: "payment.captured",
+                    status: "InvalidStatus"
+                }),
+                "WebhookEvent invalid status enum"
+            );
+            await expectDuplicateKeyError(
+                WebhookEvent.create({
+                    eventId: `${RUN_ID}_evt_1`,
+                    eventType: "payment.captured"
+                }),
+                "WebhookEvent duplicate eventId"
+            );
+        });
+
+        await runStep("WebhookEvent", "relationships", async () => {
+            const populated = await WebhookEvent.findById(testWebhookEvent._id).populate("orderId");
+            assert.strictEqual(populated.orderId.orderNumber, testOrder.orderNumber);
+        });
+
+        // 14. SITE CONTENT
+        let testSiteContent;
+        await runStep("SiteContent", "creation", async () => {
+            testSiteContent = track(
+                "SiteContent",
+                await SiteContent.create({
+                    key: `${RUN_ID}_homepage`,
+                    announcementBar: { enabled: true, text: "Test banner" },
+                    promotionalOffers: [
+                        {
+                            title: "Offer",
+                            description: "Desc",
+                            image: "https://res.cloudinary.com/demo/image/upload/offer.jpg",
+                            ctaText: "Shop",
+                            ctaLink: "/shop"
+                        }
+                    ]
+                })
+            );
+            assert.strictEqual(testSiteContent.isActive, true);
+        });
+
+        await runStep("SiteContent", "retrieval", async () => {
+            const found = await SiteContent.findOne({ key: `${RUN_ID}_homepage` });
+            assert.ok(found, "SiteContent should be retrievable by key");
+        });
+
+        await runStep("SiteContent", "validation", async () => {
+            await expectValidationError(
+                SiteContent.create({
+                    key: `${RUN_ID}_bad_offer`,
+                    promotionalOffers: [{ title: "Missing required fields" }]
+                }),
+                "SiteContent promotionalOffer missing required fields"
+            );
+            await expectDuplicateKeyError(
+                SiteContent.create({ key: `${RUN_ID}_homepage` }),
+                "SiteContent duplicate key"
+            );
+        });
+        results.SiteContent.relationships = "PASS";
+
+        // 15. STORE SETTINGS
+        let testSettings;
+        await runStep("StoreSettings", "creation", async () => {
+            testSettings = track(
+                "StoreSettings",
+                await StoreSettings.create({
+                    key: `${RUN_ID}_global`,
+                    supportEmail: `${RUN_ID}@example.com`
+                })
+            );
+            assert.strictEqual(testSettings.defaultShippingCharge, 4900);
+            assert.strictEqual(testSettings.freeShippingThreshold, 99900);
+            assert.strictEqual(testSettings.codEnabled, true);
+        });
+
+        await runStep("StoreSettings", "retrieval", async () => {
+            const found = await StoreSettings.findOne({ key: `${RUN_ID}_global` });
+            assert.ok(found, "StoreSettings should be retrievable by key");
+        });
+
+        await runStep("StoreSettings", "validation", async () => {
+            await expectValidationError(
+                StoreSettings.create({
+                    key: `${RUN_ID}_bad_ship`,
+                    defaultShippingCharge: 49.5
+                }),
+                "StoreSettings non-integer defaultShippingCharge"
+            );
+            await expectDuplicateKeyError(
+                StoreSettings.create({ key: `${RUN_ID}_global` }),
+                "StoreSettings duplicate key"
+            );
+        });
+        results.StoreSettings.relationships = "PASS";
+
+        // 16. CONTACT MESSAGE
+        let testContactMessage;
+        await runStep("ContactMessage", "creation", async () => {
+            testContactMessage = track(
+                "ContactMessage",
+                await ContactMessage.create({
+                    name: `${RUN_ID}_Sender`,
+                    email: `${RUN_ID}_sender@example.com`,
+                    subject: "Order inquiry",
+                    message: "Checking delivery timeline"
+                })
+            );
+            assert.strictEqual(testContactMessage.status, "New");
+        });
+
+        await runStep("ContactMessage", "retrieval", async () => {
+            const found = await ContactMessage.findById(testContactMessage._id);
+            assert.ok(found, "ContactMessage should be retrievable by ID");
+        });
+
+        await runStep("ContactMessage", "validation", async () => {
+            await expectValidationError(
+                ContactMessage.create({
+                    name: "Bad",
+                    email: "bad@example.com",
+                    subject: "Subj",
+                    message: "Msg",
+                    status: "Closed"
+                }),
+                "ContactMessage invalid status enum"
+            );
+        });
+        results.ContactMessage.relationships = "PASS";
+
+        // 17. NEWSLETTER SUBSCRIBER
+        let testSubscriber;
+        await runStep("NewsletterSubscriber", "creation", async () => {
+            testSubscriber = track(
+                "NewsletterSubscriber",
+                await NewsletterSubscriber.create({
+                    email: `${RUN_ID}_sub@example.com`,
+                    unsubscribeTokenHash: `${RUN_ID}_hash_1`
+                })
+            );
+            assert.strictEqual(testSubscriber.isSubscribed, true);
+        });
+
+        await runStep("NewsletterSubscriber", "retrieval", async () => {
+            const found = await NewsletterSubscriber.findById(testSubscriber._id);
+            assert.ok(found, "NewsletterSubscriber should be retrievable by ID");
+            assert.strictEqual(found.unsubscribeTokenHash, undefined, "unsubscribeTokenHash should be select: false");
+        });
+
+        await runStep("NewsletterSubscriber", "validation", async () => {
+            await expectValidationError(
+                NewsletterSubscriber.create({ email: `${RUN_ID}_notoken@example.com` }),
+                "NewsletterSubscriber missing unsubscribeTokenHash"
+            );
+            await expectDuplicateKeyError(
+                NewsletterSubscriber.create({
+                    email: `${RUN_ID}_sub@example.com`,
+                    unsubscribeTokenHash: `${RUN_ID}_hash_2`
+                }),
+                "NewsletterSubscriber duplicate email"
+            );
+        });
+        results.NewsletterSubscriber.relationships = "PASS";
+
+        // 18. STOCK ALERT
+        let testStockAlert;
+        await runStep("StockAlert", "creation", async () => {
+            testStockAlert = track(
+                "StockAlert",
+                await StockAlert.create({
+                    product: testProduct._id,
+                    variantId: testVariantId,
+                    email: `${RUN_ID}_alert@example.com`
+                })
+            );
+            assert.strictEqual(testStockAlert.status, "pending");
+            assert.strictEqual(testStockAlert.notifiedAt, null);
+        });
+
+        await runStep("StockAlert", "retrieval", async () => {
+            const found = await StockAlert.findOne({
+                product: testProduct._id,
+                variantId: testVariantId,
+                email: `${RUN_ID}_alert@example.com`.toLowerCase()
+            });
+            assert.ok(found, "StockAlert should be retrievable by (product, variantId, email)");
+        });
+
+        await runStep("StockAlert", "validation", async () => {
+            await expectValidationError(
+                StockAlert.create({
+                    product: testProduct._id,
+                    variantId: testVariantId,
+                    email: `${RUN_ID}_bad_alert@example.com`,
+                    status: "sent"
+                }),
+                "StockAlert invalid status enum"
+            );
+            await expectDuplicateKeyError(
+                StockAlert.create({
+                    product: testProduct._id,
+                    variantId: testVariantId,
+                    email: `${RUN_ID}_alert@example.com`
+                }),
+                "StockAlert duplicate (product, variantId, email)"
+            );
+        });
+
+        await runStep("StockAlert", "relationships", async () => {
+            const populated = await StockAlert.findById(testStockAlert._id).populate("product");
+            assert.strictEqual(populated.product.slug, `${RUN_ID}-royal-oud`);
+        });
     } finally {
         await cleanupTestRecords();
         await mongoose.disconnect();
@@ -767,7 +1176,7 @@ async function main() {
         }
         process.exitCode = 1;
     } else {
-        console.log("\nAll 9 Mongoose model test suites passed and test records were cleaned up.");
+        console.log("\nAll 18 Mongoose model test suites passed and test records were cleaned up.");
     }
 }
 
