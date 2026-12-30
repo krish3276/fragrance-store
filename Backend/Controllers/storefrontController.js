@@ -8,9 +8,9 @@ const AppError = require("../utils/AppError");
 const { getFrontendUrl } = require("../config/env");
 const { validateMediaUrl } = require("../utils/mediaValidation");
 const { sendSuccess } = require("../utils/apiResponse");
-const { parsePagination, buildMeta } = require("../utils/pagination");
-const { sendEmail, validateEmailWithMx } = require("../utils/email");
-const { sendContactAckEmail } = require("../services/emailService");
+const { parsePagination, buildMeta, parseBooleanParam } = require("../utils/pagination");
+const { validateEmailWithMx } = require("../utils/email");
+const { sendContactAckEmail, sendNewsletterWelcomeEmail } = require("../services/emailService");
 
 const CONTACT_STATUS_MAP = {
     new: "New",
@@ -460,6 +460,26 @@ const adminUpdateContactStatus = async (req, res, next) => {
     }
 };
 
+const getSafeErrorCategory = (err) => {
+    const candidate = err?.code || err?.name;
+    return typeof candidate === "string" && /^[A-Za-z0-9_]+$/.test(candidate)
+        ? candidate
+        : "UNKNOWN_ERROR";
+};
+
+const isDuplicateEmailError = (err) => {
+    if (!err || err.code !== 11000) return false;
+    if (err.keyPattern && typeof err.keyPattern === "object") {
+        const keys = Object.keys(err.keyPattern);
+        return keys.length === 1 && keys[0] === "email";
+    }
+    if (err.keyValue && typeof err.keyValue === "object") {
+        const keys = Object.keys(err.keyValue);
+        return keys.length === 1 && keys[0] === "email";
+    }
+    return false;
+};
+
 /**
  * POST /api/newsletter/subscribe
  */
@@ -474,28 +494,55 @@ const subscribeNewsletter = async (req, res, next) => {
         const rawToken = crypto.randomBytes(32).toString("hex");
         const unsubscribeTokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
 
-        await NewsletterSubscriber.findOneAndUpdate(
-            { email: normalizedEmail },
-            {
-                $set: {
-                    email: normalizedEmail,
-                    isSubscribed: true,
-                    unsubscribeTokenHash,
-                    subscribedAt: new Date()
-                }
-            },
-            { upsert: true, returnDocument: "after" }
-        );
+        let shouldSendWelcomeEmail = false;
+        try {
+            const subscribedDoc = await NewsletterSubscriber.findOneAndUpdate(
+                { email: normalizedEmail, isSubscribed: false },
+                {
+                    $set: {
+                        email: normalizedEmail,
+                        isSubscribed: true,
+                        unsubscribeTokenHash,
+                        subscribedAt: new Date()
+                    }
+                },
+                { upsert: true, returnDocument: "after" }
+            );
+            shouldSendWelcomeEmail = Boolean(subscribedDoc);
+        } catch (dbErr) {
+            if (!isDuplicateEmailError(dbErr)) {
+                throw dbErr;
+            }
+            // Already actively subscribed (or a concurrent request won the insert/reactivation race).
+            // Preserve existing unsubscribeTokenHash and subscribedAt; do not send a duplicate email.
+            shouldSendWelcomeEmail = false;
+        }
 
-        const frontendBaseUrl = getFrontendUrl();
-        const unsubscribeUrl = `${frontendBaseUrl}/newsletter/unsubscribe?token=${rawToken}`;
+        if (shouldSendWelcomeEmail) {
+            try {
+                const frontendBaseUrl = getFrontendUrl();
+                const unsubscribeUrl = `${frontendBaseUrl}/newsletter/unsubscribe?token=${rawToken}`;
 
-        await sendEmail({
-            to: normalizedEmail,
-            subject: "Welcome to our Fragrance Newsletter",
-            text: `Thank you for subscribing! You can unsubscribe anytime at: ${unsubscribeUrl}`,
-            html: `<p>Thank you for subscribing!</p><p>You can <a href="${unsubscribeUrl}">unsubscribe anytime</a>.</p>`
-        });
+                // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 201.
+                // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
+                Promise.resolve()
+                    .then(() =>
+                        sendNewsletterWelcomeEmail({
+                            email: normalizedEmail,
+                            unsubscribeUrl
+                        })
+                    )
+                    .catch((mailErr) => {
+                        console.error(
+                            `[ERROR] Newsletter welcome email dispatch failed (${getSafeErrorCategory(mailErr)})`
+                        );
+                    });
+            } catch (prepErr) {
+                console.error(
+                    `[ERROR] Newsletter welcome email preparation failed (${getSafeErrorCategory(prepErr)})`
+                );
+            }
+        }
 
         return sendSuccess(res, {
             statusCode: 201,
@@ -550,8 +597,8 @@ const adminListSubscribers = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = {};
 
-        if (req.query.isSubscribed !== undefined) {
-            filter.isSubscribed = req.query.isSubscribed === "true";
+        if (req.query.isSubscribed !== undefined && req.query.isSubscribed !== "") {
+            filter.isSubscribed = parseBooleanParam(req.query.isSubscribed, "isSubscribed");
         }
 
         const [subscribers, total] = await Promise.all([

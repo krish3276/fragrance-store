@@ -4,7 +4,7 @@ const CouponUsage = require("../Models/couponUsage");
 const Cart = require("../Models/cart");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
-const { parsePagination, buildMeta } = require("../utils/pagination");
+const { parsePagination, buildMeta, parseBooleanParam } = require("../utils/pagination");
 const { buildCartResponseData } = require("./cartController");
 const { calculateCouponDiscount } = require("../utils/coupon");
 
@@ -199,8 +199,8 @@ const adminListCoupons = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = {};
 
-        if (req.query.isActive !== undefined) {
-            filter.isActive = req.query.isActive === "true";
+        if (req.query.isActive !== undefined && req.query.isActive !== "") {
+            filter.isActive = parseBooleanParam(req.query.isActive, "isActive");
         }
 
         const [coupons, total] = await Promise.all([

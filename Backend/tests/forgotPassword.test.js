@@ -5,6 +5,9 @@ const path = require("node:path");
 
 let mockUser = null;
 let lastUpdated = null;
+let findOneBehavior = null;
+let updateOneBehavior = null;
+let frontendUrlBehavior = () => "https://aurelia.example";
 let sendEmailBehavior = async () => ({ messageId: "mock-id" });
 let sentPayloads = [];
 
@@ -14,11 +17,19 @@ const mockModule = (relPath, exports) => {
 };
 
 mockModule("../Models/user.js", {
-    findOne: async ({ email }) => (mockUser && mockUser.email === email ? mockUser : null),
-    updateOne: async (_filter, update) => {
+    findOne: async (query) => {
+        if (findOneBehavior) return findOneBehavior(query);
+        return mockUser && mockUser.email === query.email ? mockUser : null;
+    },
+    updateOne: async (filter, update) => {
+        if (updateOneBehavior) return updateOneBehavior(filter, update);
         lastUpdated = update.$set;
         return { modifiedCount: 1 };
     }
+});
+
+mockModule("../config/env.js", {
+    getFrontendUrl: () => frontendUrlBehavior()
 });
 
 mockModule("../utils/email.js", {
@@ -62,6 +73,9 @@ describe("AUD-BE-06 Stage 1: forgotPassword security & SMTP handling (mocked)", 
     beforeEach(() => {
         mockUser = { _id: "user-1", email: "exists@example.com", isActive: true };
         lastUpdated = null;
+        findOneBehavior = null;
+        updateOneBehavior = null;
+        frontendUrlBehavior = () => "https://aurelia.example";
         sentPayloads = [];
         sendEmailBehavior = async () => ({ messageId: "mock-id" });
         capturedErrors = [];
@@ -139,6 +153,95 @@ describe("AUD-BE-06 Stage 1: forgotPassword security & SMTP handling (mocked)", 
         assert.ok(elapsedMs < 500, `Expected non-blocking response, got ${elapsedMs}ms`);
         if (resolveMail) resolveMail({ messageId: "late-ok" });
         await new Promise((r) => setImmediate(r));
+    });
+
+    it("returns identical HTTP 200 on User.updateOne rejection, skips email dispatch, and logs no sensitive data", async () => {
+        let attemptedHash = null;
+        updateOneBehavior = async (_filter, update) => {
+            attemptedHash = update.$set.resetPasswordToken;
+            const err = new Error(
+                `Write failed for exists@example.com token=${attemptedHash} url=https://aurelia.example/reset-password/secret`
+            );
+            err.name = "MongoServerError";
+            throw err;
+        };
+
+        const resExisting = await runForgotPassword("exists@example.com");
+        await new Promise((r) => setImmediate(r));
+        const resMissing = await runForgotPassword("missing@example.com");
+
+        assert.equal(resExisting.statusCode, 200);
+        assert.equal(resMissing.statusCode, 200);
+        assert.deepEqual(resExisting.body, resMissing.body);
+        assert.equal(resExisting.nextCalled, false);
+        assert.equal(resMissing.nextCalled, false);
+        assert.equal(resExisting.body.data, null);
+        assert.equal(resExisting.body.message, "If an account with that email exists, a password reset link has been sent.");
+        assert.equal(sentPayloads.length, 0, "Email must not be dispatched when token persistence fails");
+
+        assert.equal(capturedErrors.length, 1);
+        assert.match(capturedErrors[0], /reset_token_update failed \(MongoServerError\)/);
+
+        const combinedLogs = capturedErrors.join("\n");
+        assert.ok(attemptedHash, "Expected attempted resetPasswordToken hash");
+        assert.ok(!combinedLogs.includes(attemptedHash), "Log must not include hashed token");
+        assert.ok(!combinedLogs.includes("reset-password"), "Log must not include reset URL");
+        assert.ok(!combinedLogs.includes("exists@example.com"), "Log must not include recipient email");
+        assert.ok(!combinedLogs.includes("Write failed"), "Log must not include raw DB error message");
+    });
+
+    it("returns generic HTTP 200 and logs safely when reset-email preparation fails", async () => {
+        frontendUrlBehavior = () => {
+            const err = new Error("FRONTEND_URL missing for exists@example.com secret_env_detail");
+            err.code = "ENV_INVALID";
+            throw err;
+        };
+
+        const res = await runForgotPassword("exists@example.com");
+        await new Promise((r) => setImmediate(r));
+
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.nextCalled, false);
+        assert.equal(res.body.data, null);
+        assert.equal(res.body.message, "If an account with that email exists, a password reset link has been sent.");
+        assert.equal(sentPayloads.length, 0, "Email must not be dispatched when preparation fails");
+        assert.equal(capturedErrors.length, 1);
+        assert.match(capturedErrors[0], /reset_email_preparation failed \(ENV_INVALID\)/);
+
+        const combinedLogs = capturedErrors.join("\n");
+        assert.ok(!combinedLogs.includes("exists@example.com"), "Log must not include recipient email");
+        assert.ok(!combinedLogs.includes("secret_env_detail"), "Log must not include raw error message");
+    });
+
+    it("sanitizes unsafe error code values to UNKNOWN_ERROR", async () => {
+        updateOneBehavior = async () => {
+            const err = new Error("bad code");
+            err.code = "exists@example.com /reset-password/raw";
+            throw err;
+        };
+
+        const res = await runForgotPassword("exists@example.com");
+        await new Promise((r) => setImmediate(r));
+
+        assert.equal(res.statusCode, 200);
+        assert.equal(res.nextCalled, false);
+        assert.equal(sentPayloads.length, 0);
+        assert.equal(capturedErrors.length, 1);
+        assert.equal(capturedErrors[0], "[ERROR] Password reset reset_token_update failed (UNKNOWN_ERROR)");
+    });
+
+    it("preserves outer error handling when general database lookup (User.findOne) fails", async () => {
+        const dbErr = new Error("MongoDB unavailable");
+        findOneBehavior = async () => {
+            throw dbErr;
+        };
+
+        const res = await runForgotPassword("exists@example.com");
+
+        assert.equal(res.nextCalled, true);
+        assert.equal(res.nextError, dbErr);
+        assert.equal(res.statusCode, null);
+        assert.equal(sentPayloads.length, 0);
     });
 
     it("handles concurrent forgot-password requests without crashing or corrupting stored hash", async () => {

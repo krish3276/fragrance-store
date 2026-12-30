@@ -5,7 +5,7 @@ const Product = require("../Models/product");
 const Order = require("../Models/order");
 const AppError = require("../utils/AppError");
 const { sendSuccess } = require("../utils/apiResponse");
-const { parsePagination, buildMeta } = require("../utils/pagination");
+const { parsePagination, buildMeta, parseBooleanParam } = require("../utils/pagination");
 
 const sanitizeReviewImages = (images) => {
     if (images === undefined) return undefined;
@@ -298,8 +298,8 @@ const adminListReviews = async (req, res, next) => {
         const { page, limit, skip } = parsePagination(req.query);
         const filter = {};
 
-        if (req.query.isApproved !== undefined) {
-            filter.isApproved = req.query.isApproved === "true";
+        if (req.query.isApproved !== undefined && req.query.isApproved !== "") {
+            filter.isApproved = parseBooleanParam(req.query.isApproved, "isApproved");
         }
         if (req.query.productId) {
             if (!mongoose.Types.ObjectId.isValid(req.query.productId)) {

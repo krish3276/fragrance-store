@@ -241,6 +241,13 @@ const changePassword = async (req, res, next) => {
     }
 };
 
+const getSafeErrorCategory = (err) => {
+    const candidate = err?.code || err?.name;
+    return typeof candidate === "string" && /^[A-Za-z0-9_]+$/.test(candidate)
+        ? candidate
+        : "UNKNOWN_ERROR";
+};
+
 /**
  * POST /api/auth/forgot-password
  * Generates a single-use SHA-256-hashed reset token (15-min expiry) and emails the reset link.
@@ -266,36 +273,43 @@ const forgotPassword = async (req, res, next) => {
         const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
 
         if (user) {
-            const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+            let stage = "reset_token_update";
+            try {
+                const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-            await User.updateOne(
-                { _id: user._id },
-                {
-                    $set: {
-                        resetPasswordToken: hashedToken,
-                        resetPasswordExpires: expiresAt
+                await User.updateOne(
+                    { _id: user._id },
+                    {
+                        $set: {
+                            resetPasswordToken: hashedToken,
+                            resetPasswordExpires: expiresAt
+                        }
                     }
-                }
-            );
+                );
 
-            const frontendBaseUrl = getFrontendUrl();
-            const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
+                stage = "reset_email_preparation";
+                const frontendBaseUrl = getFrontendUrl();
+                const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
 
-            // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 200.
-            // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
-            Promise.resolve()
-                .then(() =>
-                    sendEmail({
-                        to: user.email,
-                        subject: "Password Reset Request",
-                        text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
-                        html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
-                    })
-                )
-                .catch((mailErr) => {
-                    const errTag = mailErr?.code || mailErr?.name || "UNKNOWN_ERROR";
-                    console.error(`[ERROR] Password reset email dispatch failed (${errTag})`);
-                });
+                // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 200.
+                // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
+                Promise.resolve()
+                    .then(() =>
+                        sendEmail({
+                            to: user.email,
+                            subject: "Password Reset Request",
+                            text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
+                            html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
+                        })
+                    )
+                    .catch((mailErr) => {
+                        const errTag = getSafeErrorCategory(mailErr);
+                        console.error(`[ERROR] Password reset email dispatch failed (${errTag})`);
+                    });
+            } catch (accountErr) {
+                const errTag = getSafeErrorCategory(accountErr);
+                console.error(`[ERROR] Password reset ${stage} failed (${errTag})`);
+            }
         }
 
         return sendSuccess(res, {

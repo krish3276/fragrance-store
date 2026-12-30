@@ -210,9 +210,42 @@ const sendContactAckEmail = async ({ name, email, subject }) => {
     }
 };
 
+const getSafeErrorCategory = (err) => {
+    const candidate = err?.code || err?.name;
+    return typeof candidate === "string" && /^[A-Za-z0-9_]+$/.test(candidate)
+        ? candidate
+        : "UNKNOWN_ERROR";
+};
+
+const sendNewsletterWelcomeEmail = async ({ email, unsubscribeUrl }) => {
+    if (!email || !unsubscribeUrl) return;
+    try {
+        const safeUnsubscribeUrl = escapeHtml(unsubscribeUrl);
+        await sendEmail({
+            to: email,
+            subject: "Welcome to our Fragrance Newsletter",
+            text: `Thank you for subscribing to Aurelia Maison de Parfum! You can unsubscribe anytime at: ${unsubscribeUrl}`,
+            html: wrapAureliaLayout({
+                title: "Welcome to the Inner Circle",
+                preheader: "You are now subscribed to Aurelia Maison de Parfum updates.",
+                bodyHtml: `
+                  <p>Thank you for subscribing to <strong>Aurelia Maison de Parfum</strong>.</p>
+                  <p>You will receive early access to private releases, seasonal editions, and house notes.</p>
+                  <p style="margin-top:20px;font-size:12px;color:#6E675F;">
+                    You can <a href="${safeUnsubscribeUrl}" style="color:#9A7B3E;">unsubscribe anytime</a>.
+                  </p>
+                `
+            })
+        });
+    } catch (err) {
+        console.error(`[ERROR] Newsletter welcome email dispatch failed (${getSafeErrorCategory(err)})`);
+    }
+};
+
 module.exports = {
     sendWelcomeEmail,
     sendOrderConfirmationEmail,
     sendOrderStatusEmail,
-    sendContactAckEmail
+    sendContactAckEmail,
+    sendNewsletterWelcomeEmail
 };

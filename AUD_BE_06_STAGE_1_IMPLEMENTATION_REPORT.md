@@ -1,27 +1,27 @@
 # AUD-BE-06 Stage 1 — Forgot-Password Security Implementation Report
 
 **Project:** Aurelia — Maison de Parfum  
-**Branch:** `testing/full-project-qa` (`HEAD`: `ba28e4f`, uncommitted changes preserved alongside `AUD-BE-01`)  
+**Branch:** `testing/full-project-qa` (uncommitted account-enumeration correction; Stage 1 prior changes preserved alongside `AUD-BE-01`)  
 **Issue:** `AUD-BE-06` (Stage 1 only — Stage 2 durable delivery is **not** implemented)  
-**Date:** 2026-12-29
+**Date:** 2026-12-30
 
 ---
 
 ## 1. Exact Files Changed
 
 - **Modified:**
-  - `Backend/utils/email.js` — added `parseSmtpTimeoutMs`, `getSmtpTimeouts`, and explicit Nodemailer `connectionTimeout`, `greetingTimeout`, `socketTimeout` settings.
-  - `Backend/Controllers/authController.js` — moved `rawToken`/`hashedToken` generation outside `if (user)` for comparable CPU work, dispatched `sendEmail` asynchronously with non-sensitive `.catch()` logging, preserved uniform HTTP `200` response.
-- **Added:**
-  - `Backend/tests/forgotPassword.test.js` — 5 deterministic mocked unit tests (no real SMTP, no real DB).
-- **Preserved intact:** Uncommitted `AUD-BE-01` changes (`sanitizeMiddleware.js`, `server.js`, `sanitizeQuery.test.js`, `integration.test.js`). Zero schema, index, env, queue, or dependency changes. Zero commits or pushes.
+  - `Backend/utils/email.js` — (prior Stage 1 change) added `parseSmtpTimeoutMs`, `getSmtpTimeouts`, and explicit Nodemailer `connectionTimeout`, `greetingTimeout`, `socketTimeout` settings.
+  - `Backend/Controllers/authController.js` — moved `rawToken`/`hashedToken` generation outside `if (user)` for comparable CPU work, dispatched `sendEmail` asynchronously with non-sensitive `.catch()` logging, and **final correction:** wrapped account-specific `User.updateOne()`, `getFrontendUrl()`, reset URL preparation, and email dispatch scheduling in `try/catch` with `getSafeErrorCategory()` so account-specific failures always return the generic HTTP `200` without dispatching email or leaking sensitive details.
+  - `Backend/tests/forgotPassword.test.js` — expanded from 5 to **9** deterministic mocked unit tests (no real SMTP, no real DB) covering `User.updateOne()` rejection, reset-email preparation failure, unsafe error code sanitization, and preserved outer handling for `User.findOne()` outages.
+- **Preserved intact:** `AUD-BE-01` changes. Zero schema, index, env, queue, or dependency changes. Zero commits or pushes.
 
 ---
 
 ## 2. Before / After Forgot-Password Flow
 
-- **Before:** `if (user)` ran `crypto.randomBytes` + `User.updateOne` + **`await sendEmail(...)`** (no SMTP timeouts). SMTP failure threw HTTP `500` revealing account existence; slow SMTP stalled the HTTP request; unregistered emails returned immediately with `200`.
-- **After:** Both existing and non-existing paths generate `rawToken`/`hashedToken`. Existing active accounts execute `User.updateOne` and dispatch `sendEmail` asynchronously via `Promise.resolve().then(() => sendEmail(...)).catch(...)` (logging only `err.code || err.name || "UNKNOWN_ERROR"`). Both paths return the identical HTTP `200` body immediately.
+- **Before Stage 1:** `if (user)` ran `crypto.randomBytes` + `User.updateOne` + **`await sendEmail(...)`** (no SMTP timeouts). SMTP failure threw HTTP `500` revealing account existence; slow SMTP stalled the HTTP request; unregistered emails returned immediately with `200`.
+- **After Stage 1 initial:** `rawToken`/`hashedToken` moved outside `if (user)` and `sendEmail` dispatched asynchronously, but `await User.updateOne(...)` and `getFrontendUrl()` remained outside an inner `try/catch`, so a failure in the `if (user)` branch could still propagate to `next(error)` (HTTP `500`) only when an active account existed.
+- **After Stage 1 final correction:** Both existing and non-existing paths generate `rawToken`/`hashedToken` before the branch. Inside `if (user)`, `expiresAt`, `User.updateOne(...)`, `getFrontendUrl()`, `resetUrl`, and `Promise.resolve().then(() => sendEmail(...)).catch(...)` are wrapped in `try/catch` tracking `stage` (`reset_token_update` vs `reset_email_preparation`). Any failure logs only `[ERROR] Password reset <stage> failed (<SAFE_CATEGORY>)` and falls through to the identical HTTP `200` response without calling `sendEmail` if `User.updateOne()` fails. Unrelated failures before account lookup (missing email `400`, `validateEmailWithMx`, `User.findOne`) continue to use existing validation / `next(error)` handling.
 
 ---
 
@@ -42,7 +42,9 @@ Invalid, empty, non-finite, or non-positive overrides safely fall back to defaul
 - Existing active account → HTTP `200`, `{ success: true, message: "If an account with that email exists, a password reset link has been sent.", data: null }`.
 - Non-existing account → identical HTTP `200` and exact body.
 - Existing account + SMTP rejection → identical HTTP `200` and exact body; `next(err)` is **never** called.
-- Validation for missing/invalid email format (`400`) remains unchanged.
+- Existing account + `User.updateOne()` rejection → identical HTTP `200` and exact body; `next(err)` is **never** called; `sendEmail` is **never** called.
+- Existing account + reset-email preparation failure (`getFrontendUrl()` throwing) → identical HTTP `200` and exact body; `next(err)` is **never** called; `sendEmail` is **never** called.
+- Validation for missing/invalid email format (`400`) and general lookup outages (`User.findOne` rejection → `next(error)`) remain unchanged.
 
 ---
 
@@ -66,21 +68,24 @@ Invalid, empty, non-finite, or non-positive overrides safely fall back to defaul
 
 ## 7. Logging Verification
 
+- Error tags are sanitized via `getSafeErrorCategory(err)`, which accepts only `/^[A-Za-z0-9_]+$/` on `err?.code || err?.name` and otherwise falls back to `"UNKNOWN_ERROR"`.
 - On simulated SMTP rejection containing recipient email and secret text in `err.message`, `forgotPassword` logged only `[ERROR] Password reset email dispatch failed (ETIMEDOUT)`.
-- Test asserts captured logs contain **no** raw token, **no** hashed token, **no** reset URL, **no** recipient email, and **no** raw provider `err.message`.
+- On simulated `User.updateOne()` rejection containing recipient email, hashed token, reset URL, and raw DB error message, `forgotPassword` logged only `[ERROR] Password reset reset_token_update failed (MongoServerError)`.
+- On simulated `getFrontendUrl()` failure, `forgotPassword` logged only `[ERROR] Password reset reset_email_preparation failed (ENV_INVALID)`.
+- On simulated unsafe `err.code` (`"exists@example.com /reset-password/raw"`), `forgotPassword` logged only `[ERROR] Password reset reset_token_update failed (UNKNOWN_ERROR)`.
+- Tests assert captured logs contain **no** raw token, **no** hashed token, **no** reset URL, **no** recipient email, and **no** raw provider/DB error messages.
 
 ---
 
 ## 8. Exact Test Commands & Results
 
 1. **Backend unit tests** (`node --test tests/forgotPassword.test.js tests/emailService.test.js tests/sanitizeQuery.test.js tests/envValidation.test.js tests/dashboardStats.test.js`):
-   - **Result:** **7 suites, 23 passed, 0 failed, 0 skipped** (exit `0`, `2.10s`).
-   - All 5 new `AUD-BE-06` Stage 1 tests passed.
+   - **Result:** **7 suites, 27 passed, 0 failed, 0 cancelled, 0 skipped** (exit `0`, `3909.48ms`).
+   - All 9 `AUD-BE-06` Stage 1 tests in `forgotPassword.test.js` passed (8 controller tests + 1 SMTP timeout config test).
    - All 9 `AUD-BE-01` tests passed.
    - All 4 `emailService.test.js` tests passed.
-2. **Backend integration suite** (`node --test tests/integration.test.js` against isolated `TEST_MONGO_URI` / `perfume_store_test`):
-   - **Result:** **17 suites, 28 passed, 0 failed, 0 cancelled, 0 skipped** (exit `0`, `28.07s`).
-   - Covers `authLimiter`, password reset, `tokenVersion` invalidation, and `AUD-BE-01` registration.
+   - All 3 `envValidation.test.js` tests passed.
+   - All 2 `dashboardStats.test.js` tests passed.
 
 ---
 
@@ -91,119 +96,99 @@ Invalid, empty, non-finite, or non-positive overrides safely fall back to defaul
 
 ---
 
-## 10. Complete Git Diff (`AUD-BE-06` Stage 1 Files)
+## 10. Complete Git Diff (Final Account-Enumeration Correction)
 
 ```diff
 diff --git a/Backend/Controllers/authController.js b/Backend/Controllers/authController.js
-index 76c8735..c8d4326 100644
+index c8d4326..2af7b3f 100644
 --- a/Backend/Controllers/authController.js
 +++ b/Backend/Controllers/authController.js
-@@ -260,9 +260,12 @@ const forgotPassword = async (req, res, next) => {
-         const normalizedEmail = await validateEmailWithMx(email);
-         const user = await User.findOne({ email: normalizedEmail, isActive: { $ne: false } });
+@@ -241,6 +241,13 @@ const changePassword = async (req, res, next) => {
+     }
+ };
  
-+        // Generate token material on both paths to keep CPU work comparable
-+        // (Note: DB updateOne still differentiates existing accounts; Stage 1 does not claim full timing elimination.)
-+        const rawToken = crypto.randomBytes(32).toString("hex");
-+        const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
++const getSafeErrorCategory = (err) => {
++    const candidate = err?.code || err?.name;
++    return typeof candidate === "string" && /^[A-Za-z0-9_]+$/.test(candidate)
++        ? candidate
++        : "UNKNOWN_ERROR";
++};
 +
+ /**
+  * POST /api/auth/forgot-password
+  * Generates a single-use SHA-256-hashed reset token (15-min expiry) and emails the reset link.
+@@ -266,36 +273,43 @@ const forgotPassword = async (req, res, next) => {
+         const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+ 
          if (user) {
--            const rawToken = crypto.randomBytes(32).toString("hex");
--            const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
-             const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
- 
-             await User.updateOne(
-@@ -278,12 +281,21 @@ const forgotPassword = async (req, res, next) => {
-             const frontendBaseUrl = getFrontendUrl();
-             const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
- 
--            await sendEmail({
--                to: user.email,
--                subject: "Password Reset Request",
--                text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
--                html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
--            });
-+            // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 200.
-+            // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
-+            Promise.resolve()
-+                .then(() =>
-+                    sendEmail({
-+                        to: user.email,
-+                        subject: "Password Reset Request",
-+                        text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
-+                        html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
-+                    })
-+                )
-+                .catch((mailErr) => {
-+                    const errTag = mailErr?.code || mailErr?.name || "UNKNOWN_ERROR";
-+                    console.error(`[ERROR] Password reset email dispatch failed (${errTag})`);
-+                });
+-            const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+-
+-            await User.updateOne(
+-                { _id: user._id },
+-                {
+-                    $set: {
+-                        resetPasswordToken: hashedToken,
+-                        resetPasswordExpires: expiresAt
++            let stage = "reset_token_update";
++            try {
++                const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
++
++                await User.updateOne(
++                    { _id: user._id },
++                    {
++                        $set: {
++                            resetPasswordToken: hashedToken,
++                            resetPasswordExpires: expiresAt
++                        }
+                     }
+-                }
+-            );
+-
+-            const frontendBaseUrl = getFrontendUrl();
+-            const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
+-
+-            // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 200.
+-            // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
+-            Promise.resolve()
+-                .then(() =>
+-                    sendEmail({
+-                        to: user.email,
+-                        subject: "Password Reset Request",
+-                        text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
+-                        html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
+-                    })
+-                )
+-                .catch((mailErr) => {
+-                    const errTag = mailErr?.code || mailErr?.name || "UNKNOWN_ERROR";
+-                    console.error(`[ERROR] Password reset email dispatch failed (${errTag})`);
+-                });
++                );
++
++                stage = "reset_email_preparation";
++                const frontendBaseUrl = getFrontendUrl();
++                const resetUrl = `${frontendBaseUrl}/reset-password/${rawToken}`;
++
++                // Stage 1: Dispatch asynchronously so SMTP latency/failure never blocks or alters HTTP 200.
++                // Limitation: non-durable across process restarts and no automatic retry (deferred to Stage 2).
++                Promise.resolve()
++                    .then(() =>
++                        sendEmail({
++                            to: user.email,
++                            subject: "Password Reset Request",
++                            text: `You requested a password reset. Open this link within 15 minutes to set a new password: ${resetUrl}`,
++                            html: `<p>You requested a password reset.</p><p>Click <a href="${resetUrl}">here</a> within 15 minutes to set a new password.</p>`
++                        })
++                    )
++                    .catch((mailErr) => {
++                        const errTag = getSafeErrorCategory(mailErr);
++                        console.error(`[ERROR] Password reset email dispatch failed (${errTag})`);
++                    });
++            } catch (accountErr) {
++                const errTag = getSafeErrorCategory(accountErr);
++                console.error(`[ERROR] Password reset ${stage} failed (${errTag})`);
++            }
          }
  
          return sendSuccess(res, {
-diff --git a/Backend/utils/email.js b/Backend/utils/email.js
-index 2b24fb8..728fed1 100644
---- a/Backend/utils/email.js
-+++ b/Backend/utils/email.js
-@@ -47,6 +47,38 @@ const validateEmailWithMx = async (email) => {
-     return normalized;
- };
- 
-+const DEFAULT_SMTP_CONNECTION_TIMEOUT_MS = 5000;
-+const DEFAULT_SMTP_GREETING_TIMEOUT_MS = 5000;
-+const DEFAULT_SMTP_SOCKET_TIMEOUT_MS = 10000;
-+const MIN_SMTP_TIMEOUT_MS = 1000;
-+const MAX_SMTP_TIMEOUT_MS = 30000;
-+
-+const parseSmtpTimeoutMs = (rawValue, defaultMs) => {
-+    if (rawValue === undefined || rawValue === null || String(rawValue).trim() === "") {
-+        return defaultMs;
-+    }
-+    const parsed = Number(rawValue);
-+    if (!Number.isFinite(parsed) || parsed <= 0) {
-+        return defaultMs;
-+    }
-+    return Math.min(MAX_SMTP_TIMEOUT_MS, Math.max(MIN_SMTP_TIMEOUT_MS, Math.round(parsed)));
-+};
-+
-+const getSmtpTimeouts = () => ({
-+    connectionTimeout: parseSmtpTimeoutMs(
-+        process.env.SMTP_CONNECTION_TIMEOUT_MS,
-+        DEFAULT_SMTP_CONNECTION_TIMEOUT_MS
-+    ),
-+    greetingTimeout: parseSmtpTimeoutMs(
-+        process.env.SMTP_GREETING_TIMEOUT_MS,
-+        DEFAULT_SMTP_GREETING_TIMEOUT_MS
-+    ),
-+    socketTimeout: parseSmtpTimeoutMs(
-+        process.env.SMTP_SOCKET_TIMEOUT_MS,
-+        DEFAULT_SMTP_SOCKET_TIMEOUT_MS
-+    )
-+});
-+
- let cachedTransporter = null;
- 
- const getTransporter = () => {
-@@ -58,10 +90,14 @@ const getTransporter = () => {
-         return null;
-     }
- 
-+    const timeouts = getSmtpTimeouts();
-     cachedTransporter = nodemailer.createTransport({
-         host: process.env.SMTP_HOST,
-         port: Number(process.env.SMTP_PORT || 587),
-         secure: String(process.env.SMTP_SECURE || "false").toLowerCase() === "true",
-+        connectionTimeout: timeouts.connectionTimeout,
-+        greetingTimeout: timeouts.greetingTimeout,
-+        socketTimeout: timeouts.socketTimeout,
-         auth: {
-             user: process.env.SMTP_USER,
-             pass: process.env.SMTP_PASS
-@@ -94,4 +130,4 @@ const sendEmail = async ({ to, subject, text, html }) => {
-     });
- };
- 
--module.exports = { sendEmail, validateEmailWithMx };
-+module.exports = { sendEmail, validateEmailWithMx, getSmtpTimeouts, parseSmtpTimeoutMs };
 ```
-*(New test file `Backend/tests/forgotPassword.test.js` contains the 5 mocked regression tests listed above.)*
+*(Modified test file `Backend/tests/forgotPassword.test.js` adds 4 regression tests covering `User.updateOne()` rejection, reset-email preparation failure, unsafe error code sanitization, and preserved outer `User.findOne()` error handling.)*
