@@ -158,9 +158,15 @@ describe("CheckoutPage", () => {
         });
     }, 15000);
 
-    it("shows non-blocking warning and proceeds with checkout when saving profile address fails", async () => {
+    it("saves new address only after /orders/checkout succeeds and warns non-blockingly if save fails", async () => {
         const user = userEvent.setup();
-        const refreshCart = vi.fn().mockResolvedValue(undefined);
+        let resolveRefreshCart;
+        const refreshCart = vi.fn(
+            () =>
+                new Promise((resolve) => {
+                    resolveRefreshCart = resolve;
+                })
+        );
 
         mockUseAuth.mockReturnValue({
             user: { _id: "u1", name: "Aarav", email: "aarav@example.com", phone: "9876543210" }
@@ -181,12 +187,25 @@ describe("CheckoutPage", () => {
             refreshCart
         });
 
+        let checkoutAttempt = 0;
         API.post.mockImplementation((url) => {
+            if (url === "/orders/checkout") {
+                checkoutAttempt += 1;
+                if (checkoutAttempt === 1) {
+                    return Promise.reject({
+                        response: { data: { message: "Out of stock" } }
+                    });
+                }
+                return Promise.resolve({
+                    data: {
+                        data: {
+                            order: { orderNumber: "ORD-1001", totalAmount: 149900 }
+                        }
+                    }
+                });
+            }
             if (url === "/users/addresses") {
                 return Promise.reject(new Error("Address save failed"));
-            }
-            if (url === "/orders/checkout") {
-                return Promise.reject(new Error("Stop before navigate to inspect warning"));
             }
             return Promise.resolve({ data: { data: {} } });
         });
@@ -210,14 +229,28 @@ describe("CheckoutPage", () => {
             await user.click(saveCheckbox);
         }
 
+        // First attempt fails at /orders/checkout -> address must NOT be saved
+        await user.click(screen.getByRole("button", { name: /Place COD Order/i }));
+        await waitFor(() => {
+            expect(screen.getByText(/Out of stock/i)).toBeInTheDocument();
+        });
+        expect(API.post).not.toHaveBeenCalledWith("/users/addresses", expect.any(Object));
+
+        // Retry succeeds at /orders/checkout -> address save attempted AFTER checkout, warning is non-blocking
         await user.click(screen.getByRole("button", { name: /Place COD Order/i }));
 
         await waitFor(() => {
             expect(
                 screen.getByText(/Your order is proceeding, but we could not save this address to your profile\./i)
             ).toBeInTheDocument();
-            expect(API.post).toHaveBeenCalledWith("/orders/checkout", expect.any(Object));
         });
+        expect(API.post.mock.calls.map(([u]) => u)).toEqual([
+            "/orders/checkout",
+            "/orders/checkout",
+            "/users/addresses"
+        ]);
+        expect(refreshCart).toHaveBeenCalledTimes(1);
+        resolveRefreshCart();
     }, 15000);
 
     it("charges ₹49 shipping at ₹998 and ₹999 net merchandise, and Free shipping at ₹1,000 (including after discount)", async () => {

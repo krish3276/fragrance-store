@@ -183,19 +183,22 @@ export default function CheckoutPage() {
         await applyCouponByCode(couponCode);
     };
 
-    const resolveShippingAddress = async () => {
+    const resolveShippingAddress = () => {
         if (selectedAddressId !== "new") {
             const chosen = addresses.find((a) => String(a._id) === String(selectedAddressId));
             if (chosen) {
                 return {
-                    fullName: chosen.fullName || user?.name || "",
-                    phone: chosen.phone || user?.phone || "",
-                    addressLine1: chosen.addressLine1,
-                    addressLine2: chosen.addressLine2 || "",
-                    city: chosen.city,
-                    state: chosen.state,
-                    postalCode: chosen.postalCode,
-                    country: chosen.country || "India"
+                    isNewAddress: false,
+                    shippingAddress: {
+                        fullName: chosen.fullName || user?.name || "",
+                        phone: chosen.phone || user?.phone || "",
+                        addressLine1: chosen.addressLine1,
+                        addressLine2: chosen.addressLine2 || "",
+                        city: chosen.city,
+                        state: chosen.state,
+                        postalCode: chosen.postalCode,
+                        country: chosen.country || "India"
+                    }
                 };
             }
         }
@@ -244,17 +247,7 @@ export default function CheckoutPage() {
             isDefault: Boolean(newAddress.isDefault)
         };
 
-        if (saveNewAddress) {
-            try {
-                await API.post("/users/addresses", payload);
-            } catch {
-                setAddressSaveWarning(
-                    "Your order is proceeding, but we could not save this address to your profile."
-                );
-            }
-        }
-
-        return payload;
+        return { isNewAddress: true, shippingAddress: payload };
     };
 
     const handlePlaceOrder = async () => {
@@ -263,7 +256,7 @@ export default function CheckoutPage() {
         setPlacingOrder(true);
 
         try {
-            const shippingAddress = await resolveShippingAddress();
+            const { shippingAddress, isNewAddress } = resolveShippingAddress();
 
             const checkoutRes = await API.post("/orders/checkout", {
                 shippingAddress,
@@ -274,6 +267,16 @@ export default function CheckoutPage() {
             const order = checkoutRes.data?.data?.order;
             if (!order) {
                 throw new Error("Order creation failed.");
+            }
+
+            if (isNewAddress && saveNewAddress) {
+                try {
+                    await API.post("/users/addresses", shippingAddress);
+                } catch {
+                    setAddressSaveWarning(
+                        "Your order is proceeding, but we could not save this address to your profile."
+                    );
+                }
             }
 
             // COD or Zero-Total orders confirm immediately

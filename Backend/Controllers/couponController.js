@@ -295,7 +295,7 @@ const updateCoupon = async (req, res, next) => {
         const effectiveDiscountType = req.body.discountType ?? existing.discountType;
         validateCouponMonetaryFields({
             discountType: effectiveDiscountType,
-            discountValue: req.body.discountValue,
+            discountValue: req.body.discountValue ?? existing.discountValue,
             minimumOrderAmount: req.body.minimumOrderAmount,
             maxDiscount: req.body.maxDiscount,
             usageLimit: req.body.usageLimit,
