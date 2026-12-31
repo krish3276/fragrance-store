@@ -459,8 +459,8 @@ export default function AccountPage() {
                         </Link>
                         <button
                             type="button"
-                            onClick={() => {
-                                logout();
+                            onClick={async () => {
+                                await logout();
                                 navigate("/");
                             }}
                             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-outline-variant bg-surface-container-lowest text-xs font-semibold uppercase tracking-[0.1em] text-on-surface-variant hover:text-[#991B1B] hover:border-[#FCA5A5] transition-colors cursor-pointer"

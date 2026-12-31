@@ -51,8 +51,8 @@ export default function AdminRoute({ children }) {
                         </Link>
                         <button
                             type="button"
-                            onClick={() => {
-                                logout();
+                            onClick={async () => {
+                                await logout();
                                 navigate("/admin/login", { replace: true });
                             }}
                             className="flex-1 py-2.5 px-4 rounded-sm bg-charcoal text-on-charcoal text-xs font-semibold uppercase tracking-[0.12em] hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"

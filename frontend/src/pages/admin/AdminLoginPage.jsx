@@ -41,7 +41,7 @@ export default function AdminLoginPage() {
         try {
             const loggedInUser = await login({ email: trimmedEmail, password });
             if (loggedInUser?.role !== "admin") {
-                logout();
+                await logout();
                 setErrorMessage(
                     "Access denied. Administrator privileges are required for this portal."
                 );

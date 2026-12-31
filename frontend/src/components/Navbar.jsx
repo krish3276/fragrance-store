@@ -221,9 +221,9 @@ export default function Navbar({ onOpenCart }) {
         navigate(trimmed ? `/shop?search=${encodeURIComponent(trimmed)}` : "/shop");
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         closeAllMenus();
-        logout();
+        await logout();
         navigate("/");
     };
 

@@ -27,8 +27,8 @@ export default function AdminLayout({ children }) {
         ADMIN_NAV_ITEMS.find((item) => location.pathname.startsWith(item.path)) ||
         ADMIN_NAV_ITEMS[0];
 
-    const handleLogout = () => {
-        logout();
+    const handleLogout = async () => {
+        await logout();
         navigate("/admin/login", { replace: true });
     };
 

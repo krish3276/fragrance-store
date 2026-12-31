@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
 import API from "../api/api";
@@ -14,6 +14,14 @@ export default function ResetPasswordPage() {
     const [submitting, setSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
     const [successMessage, setSuccessMessage] = useState("");
+
+    useEffect(() => {
+        if (!successMessage) return undefined;
+        const timer = setTimeout(() => {
+            navigate("/login", { replace: true });
+        }, 2200);
+        return () => clearTimeout(timer);
+    }, [successMessage, navigate]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -44,9 +52,6 @@ export default function ResetPasswordPage() {
                 res.data?.message ||
                     "Password has been reset successfully. Please log in with your new password."
             );
-            setTimeout(() => {
-                navigate("/login", { replace: true });
-            }, 2200);
         } catch (error) {
             setErrorMessage(
                 error.response?.data?.message ||

@@ -133,9 +133,9 @@ describe("AuthContext, CartContext & WishlistContext", () => {
         });
     });
 
-    it("clears invalid token when /auth/profile fails", async () => {
+    it("clears invalid token when /auth/profile returns 401", async () => {
         localStorage.setItem("token", "expired-jwt");
-        API.get.mockRejectedValue(new Error("Unauthorized"));
+        API.get.mockRejectedValue({ response: { status: 401, data: { message: "Unauthorized" } } });
 
         render(
             <AuthProvider>
@@ -148,6 +148,47 @@ describe("AuthContext, CartContext & WishlistContext", () => {
         });
         expect(screen.getByTestId("auth-email")).toHaveTextContent("none");
         expect(localStorage.getItem("token")).toBeNull();
+    });
+
+    it("keeps token on transient 500/network error during /auth/profile hydration", async () => {
+        localStorage.setItem("token", "valid-jwt");
+        API.get.mockRejectedValue({ response: { status: 500, data: { message: "Server error" } } });
+
+        render(
+            <AuthProvider>
+                <AuthProbe />
+            </AuthProvider>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByTestId("auth-loading")).toHaveTextContent("false");
+        });
+        expect(localStorage.getItem("token")).toBe("valid-jwt");
+    });
+
+    it("skips redundant /auth/profile fetch immediately after login", async () => {
+        API.post.mockResolvedValue({
+            data: {
+                data: {
+                    token: "new-jwt",
+                    user: { _id: "u1", email: "a@b.com", role: "customer" }
+                }
+            }
+        });
+
+        render(
+            <AuthProvider>
+                <AuthProbe />
+            </AuthProvider>
+        );
+
+        const user = userEvent.setup();
+        await user.click(screen.getByText("Login"));
+
+        await waitFor(() => {
+            expect(screen.getByTestId("auth-email")).toHaveTextContent("a@b.com");
+        });
+        expect(API.get).not.toHaveBeenCalledWith("/auth/profile");
     });
 
     it("surfaces CartContext and WishlistContext errors and clears stale errors on retry", async () => {
