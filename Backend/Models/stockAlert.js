@@ -19,7 +19,7 @@ const stockAlertSchema = new mongoose.Schema(
         },
         status: {
             type: String,
-            enum: ["pending", "notified"],
+            enum: ["pending", "processing", "notified"],
             default: "pending"
         },
         notifiedAt: {

@@ -67,6 +67,8 @@ export default function ProductDetailPage() {
         setActiveImageIdx(0);
         setQuantity(1);
         setBagFeedback("");
+        setReviewRating(5);
+        setReviewComment("");
         setReviewImages([]);
         setReviewMessage({ type: "", text: "" });
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -763,10 +765,14 @@ export default function ProductDetailPage() {
                                 {user ? (
                                     <button
                                         type="submit"
-                                        disabled={submittingReview}
+                                        disabled={submittingReview || uploadingReviewImage}
                                         className="py-3 px-5 rounded-sm bg-charcoal text-on-charcoal hover:bg-primary hover:text-on-primary disabled:opacity-50 font-label text-xs font-semibold uppercase tracking-[0.14em] transition-colors cursor-pointer"
                                     >
-                                        {submittingReview ? "Publishing..." : "Submit Review"}
+                                        {submittingReview
+                                            ? "Publishing..."
+                                            : uploadingReviewImage
+                                              ? "Uploading Photo..."
+                                              : "Submit Review"}
                                     </button>
                                 ) : (
                                     <Link

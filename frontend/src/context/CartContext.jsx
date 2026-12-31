@@ -5,7 +5,7 @@ import { useAuth } from "./AuthContext";
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
     const [items, setItems] = useState([]);
     const [subtotal, setSubtotal] = useState(0);
     const [loading, setLoading] = useState(false);
@@ -31,9 +31,6 @@ export function CartProvider({ children }) {
                 setItems([]);
                 setSubtotal(0);
                 setError("");
-                if (typeof logout === "function") {
-                    logout();
-                }
                 return;
             }
             setError(
@@ -43,7 +40,7 @@ export function CartProvider({ children }) {
         } finally {
             setLoading(false);
         }
-    }, [user, logout]);
+    }, [user]);
 
     useEffect(() => {
         refreshCart();

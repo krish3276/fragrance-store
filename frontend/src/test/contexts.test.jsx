@@ -244,7 +244,7 @@ describe("AuthContext, CartContext & WishlistContext", () => {
         });
     });
 
-    it("logs out cleanly when CartContext receives 401 expired session", async () => {
+    it("clears local cart and wishlist state on 401 without calling /auth/logout", async () => {
         localStorage.setItem("token", "test-jwt");
         API.get.mockImplementation((url) => {
             if (url === "/auth/profile") {
@@ -254,7 +254,7 @@ describe("AuthContext, CartContext & WishlistContext", () => {
                 return Promise.reject({ response: { status: 401, data: { message: "Token expired" } } });
             }
             if (url === "/wishlist") {
-                return Promise.resolve({ data: { data: { products: [] } } });
+                return Promise.reject({ response: { status: 401, data: { message: "Token expired" } } });
             }
             return Promise.resolve({ data: { data: {} } });
         });
@@ -272,9 +272,11 @@ describe("AuthContext, CartContext & WishlistContext", () => {
 
         await waitFor(() => {
             expect(screen.getByTestId("auth-loading")).toHaveTextContent("false");
-            expect(screen.getByTestId("auth-email")).toHaveTextContent("none");
+            expect(screen.getByTestId("cart-count")).toHaveTextContent("0");
             expect(screen.getByTestId("cart-error")).toHaveTextContent("");
-            expect(localStorage.getItem("token")).toBeNull();
+            expect(screen.getByTestId("wishlist-count")).toHaveTextContent("0");
+            expect(screen.getByTestId("wishlist-error")).toHaveTextContent("");
         });
+        expect(API.post).not.toHaveBeenCalledWith("/auth/logout");
     });
 });

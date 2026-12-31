@@ -15,15 +15,32 @@ const { runInTransaction } = require("../utils/transaction");
 
 const SAFE_USER_SELECT = "-password -resetPasswordToken -resetPasswordExpires";
 
-const validateAddressPayload = (body) => {
-    const { addressLine1, city, state, postalCode } = body;
-    if (!addressLine1 || !city || !state || !postalCode) {
-        throw new AppError(
-            "addressLine1, city, state, and postalCode are required",
-            400,
-            "VALIDATION_ERROR"
-        );
+const requireString = (value, fieldName, { allowEmpty = false } = {}) => {
+    if (typeof value !== "string") {
+        throw new AppError(`${fieldName} must be a string`, 400, "VALIDATION_ERROR");
     }
+    const trimmed = value.trim();
+    if (!allowEmpty && !trimmed) {
+        throw new AppError(`${fieldName} cannot be empty`, 400, "VALIDATION_ERROR");
+    }
+    return trimmed;
+};
+
+const optionalString = (value, fieldName) => {
+    if (value === undefined || value === null) return undefined;
+    if (typeof value !== "string") {
+        throw new AppError(`${fieldName} must be a string`, 400, "VALIDATION_ERROR");
+    }
+    const trimmed = value.trim();
+    return trimmed || undefined;
+};
+
+const validateAddressPayload = (body) => {
+    const addressLine1 = requireString(body.addressLine1, "addressLine1");
+    const city = requireString(body.city, "city");
+    const state = requireString(body.state, "state");
+    const postalCode = requireString(body.postalCode, "postalCode");
+    return { addressLine1, city, state, postalCode };
 };
 
 /**
@@ -35,15 +52,11 @@ const updateProfile = async (req, res, next) => {
         const updates = {};
 
         if (req.body.name !== undefined) {
-            const trimmedName = String(req.body.name).trim();
-            if (!trimmedName) {
-                throw new AppError("Name cannot be empty", 400, "VALIDATION_ERROR");
-            }
-            updates.name = trimmedName;
+            updates.name = requireString(req.body.name, "Name");
         }
 
         if (req.body.phone !== undefined) {
-            updates.phone = String(req.body.phone).trim();
+            updates.phone = requireString(req.body.phone, "Phone", { allowEmpty: true });
         }
 
         const user = await User.findByIdAndUpdate(
@@ -83,18 +96,18 @@ const getAddresses = async (req, res) => {
  */
 const addAddress = async (req, res, next) => {
     try {
-        validateAddressPayload(req.body);
+        const { addressLine1, city, state, postalCode } = validateAddressPayload(req.body);
 
         const newAddress = {
-            fullName: req.body.fullName ? String(req.body.fullName).trim() : undefined,
-            phone: req.body.phone ? String(req.body.phone).trim() : undefined,
-            addressLine1: String(req.body.addressLine1).trim(),
-            addressLine2: req.body.addressLine2 ? String(req.body.addressLine2).trim() : undefined,
-            city: String(req.body.city).trim(),
-            state: String(req.body.state).trim(),
-            postalCode: String(req.body.postalCode).trim(),
-            country: req.body.country ? String(req.body.country).trim() : "India",
-            label: req.body.label || "Home",
+            fullName: optionalString(req.body.fullName, "fullName"),
+            phone: optionalString(req.body.phone, "phone"),
+            addressLine1,
+            addressLine2: optionalString(req.body.addressLine2, "addressLine2"),
+            city,
+            state,
+            postalCode,
+            country: optionalString(req.body.country, "country") || "India",
+            label: optionalString(req.body.label, "label") || "Home",
             isDefault: Boolean(req.body.isDefault)
         };
 
@@ -174,7 +187,9 @@ const updateAddress = async (req, res, next) => {
                     if (field === "isDefault") {
                         targetAddress.isDefault = Boolean(req.body.isDefault);
                     } else {
-                        targetAddress[field] = String(req.body[field]).trim();
+                        targetAddress[field] = requireString(req.body[field], field, {
+                            allowEmpty: field === "addressLine2" || field === "fullName" || field === "phone"
+                        });
                     }
                 }
             }

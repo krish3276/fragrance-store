@@ -20,6 +20,36 @@ const signAuthToken = (user) =>
         { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
     );
 
+const MAX_PASSWORD_BYTES = 72;
+
+const validateNewPassword = (value, field = "password", label = "Password") => {
+    if (typeof value !== "string" || value.length === 0) {
+        return {
+            statusCode: 400,
+            message: `${label} must be a non-empty string`,
+            errorCode: "VALIDATION_ERROR",
+            errors: [{ field, message: `${label} must be a non-empty string` }]
+        };
+    }
+    if (value.length < 6) {
+        return {
+            statusCode: 400,
+            message: `${label} must be at least 6 characters`,
+            errorCode: "VALIDATION_ERROR",
+            errors: [{ field, message: `${label} must be at least 6 characters` }]
+        };
+    }
+    if (Buffer.byteLength(value, "utf8") > MAX_PASSWORD_BYTES) {
+        return {
+            statusCode: 400,
+            message: `${label} must not exceed ${MAX_PASSWORD_BYTES} bytes`,
+            errorCode: "VALIDATION_ERROR",
+            errors: [{ field, message: `${label} must not exceed ${MAX_PASSWORD_BYTES} bytes` }]
+        };
+    }
+    return null;
+};
+
 /**
  * POST /api/auth/signup
  * Registers a new customer account (role is always hardcoded to "customer").
@@ -28,7 +58,10 @@ const signup = async (req, res, next) => {
     try {
         const { name, email, password, phone } = req.body;
 
-        if (!name || !email || !password) {
+        const trimmedName = typeof name === "string" ? name.trim() : "";
+        const trimmedEmail = typeof email === "string" ? email.trim() : "";
+
+        if (!trimmedName || !trimmedEmail || typeof password !== "string" || !password) {
             return sendError(res, {
                 statusCode: 400,
                 message: "Name, email, and password are required",
@@ -36,16 +69,21 @@ const signup = async (req, res, next) => {
             });
         }
 
-        const normalizedEmail = await validateEmailWithMx(email);
-
-        if (String(password).length < 6) {
+        if (phone !== undefined && phone !== null && typeof phone !== "string") {
             return sendError(res, {
                 statusCode: 400,
-                message: "Password must be at least 6 characters",
+                message: "Phone must be a string",
                 errorCode: "VALIDATION_ERROR",
-                errors: [{ field: "password", message: "Password must be at least 6 characters" }]
+                errors: [{ field: "phone", message: "Phone must be a string" }]
             });
         }
+
+        const passwordErr = validateNewPassword(password, "password", "Password");
+        if (passwordErr) {
+            return sendError(res, passwordErr);
+        }
+
+        const normalizedEmail = await validateEmailWithMx(trimmedEmail);
 
         const existingUser = await User.findOne({ email: normalizedEmail });
         if (existingUser) {
@@ -56,13 +94,13 @@ const signup = async (req, res, next) => {
             });
         }
 
-        const hashedPassword = await bcrypt.hash(String(password), 10);
+        const hashedPassword = await bcrypt.hash(password, 10);
 
         const newUser = await User.create({
-            name: String(name).trim(),
+            name: trimmedName,
             email: normalizedEmail,
             password: hashedPassword,
-            phone: phone ? String(phone).trim() : undefined,
+            phone: phone ? phone.trim() : undefined,
             role: "customer"
         });
 
@@ -83,6 +121,13 @@ const signup = async (req, res, next) => {
             }
         });
     } catch (error) {
+        if (error && error.code === 11000) {
+            return sendError(res, {
+                statusCode: 409,
+                message: "Email already registered",
+                errorCode: "EMAIL_EXISTS"
+            });
+        }
         return next(error);
     }
 };
@@ -95,7 +140,9 @@ const login = async (req, res, next) => {
     try {
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        const trimmedEmail = typeof email === "string" ? email.trim() : "";
+
+        if (!trimmedEmail || typeof password !== "string" || !password) {
             return sendError(res, {
                 statusCode: 400,
                 message: "Email and password are required",
@@ -103,13 +150,13 @@ const login = async (req, res, next) => {
             });
         }
 
-        const normalizedEmail = String(email).trim().toLowerCase();
+        const normalizedEmail = trimmedEmail.toLowerCase();
 
         const user = await User.findOne({ email: normalizedEmail })
             .select("+password -resetPasswordToken -resetPasswordExpires");
 
         const hashToCompare = user ? user.password : DUMMY_BCRYPT_HASH;
-        const isPasswordCorrect = await bcrypt.compare(String(password), hashToCompare);
+        const isPasswordCorrect = await bcrypt.compare(password, hashToCompare);
 
         if (!user || !isPasswordCorrect || !user.isActive) {
             return sendError(res, {
@@ -160,7 +207,12 @@ const changePassword = async (req, res, next) => {
     try {
         const { currentPassword, newPassword } = req.body;
 
-        if (!currentPassword || !newPassword) {
+        if (
+            typeof currentPassword !== "string" ||
+            !currentPassword ||
+            typeof newPassword !== "string" ||
+            !newPassword
+        ) {
             return sendError(res, {
                 statusCode: 400,
                 message: "Current password and new password are required",
@@ -168,13 +220,9 @@ const changePassword = async (req, res, next) => {
             });
         }
 
-        if (String(newPassword).length < 6) {
-            return sendError(res, {
-                statusCode: 400,
-                message: "New password must be at least 6 characters",
-                errorCode: "VALIDATION_ERROR",
-                errors: [{ field: "newPassword", message: "New password must be at least 6 characters" }]
-            });
+        const passwordErr = validateNewPassword(newPassword, "newPassword", "New password");
+        if (passwordErr) {
+            return sendError(res, passwordErr);
         }
 
         const userWithSecret = await User.findById(req.userId).select("+password tokenVersion isActive");
@@ -195,7 +243,7 @@ const changePassword = async (req, res, next) => {
             });
         }
 
-        const isMatch = await bcrypt.compare(String(currentPassword), userWithSecret.password);
+        const isMatch = await bcrypt.compare(currentPassword, userWithSecret.password);
         if (!isMatch) {
             return sendError(res, {
                 statusCode: 400,
@@ -204,7 +252,7 @@ const changePassword = async (req, res, next) => {
             });
         }
 
-        const hashedPassword = await bcrypt.hash(String(newPassword), 10);
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
 
         const updatedUser = await User.findOneAndUpdate(
             {
@@ -255,8 +303,9 @@ const getSafeErrorCategory = (err) => {
 const forgotPassword = async (req, res, next) => {
     try {
         const { email } = req.body;
+        const trimmedEmail = typeof email === "string" ? email.trim() : "";
 
-        if (!email) {
+        if (!trimmedEmail) {
             return sendError(res, {
                 statusCode: 400,
                 message: "Email is required",
@@ -264,7 +313,7 @@ const forgotPassword = async (req, res, next) => {
             });
         }
 
-        const normalizedEmail = await validateEmailWithMx(email);
+        const normalizedEmail = await validateEmailWithMx(trimmedEmail);
         const user = await User.findOne({ email: normalizedEmail, isActive: { $ne: false } });
 
         // Generate token material on both paths to keep CPU work comparable
@@ -331,7 +380,7 @@ const resetPassword = async (req, res, next) => {
         const { token } = req.params;
         const { newPassword } = req.body;
 
-        if (!token || !newPassword) {
+        if (typeof token !== "string" || !token || typeof newPassword !== "string" || !newPassword) {
             return sendError(res, {
                 statusCode: 400,
                 message: "Reset token and new password are required",
@@ -339,17 +388,13 @@ const resetPassword = async (req, res, next) => {
             });
         }
 
-        if (String(newPassword).length < 6) {
-            return sendError(res, {
-                statusCode: 400,
-                message: "New password must be at least 6 characters",
-                errorCode: "VALIDATION_ERROR",
-                errors: [{ field: "newPassword", message: "New password must be at least 6 characters" }]
-            });
+        const passwordErr = validateNewPassword(newPassword, "newPassword", "New password");
+        if (passwordErr) {
+            return sendError(res, passwordErr);
         }
 
-        const hashedToken = crypto.createHash("sha256").update(String(token)).digest("hex");
-        const hashedPassword = await bcrypt.hash(String(newPassword), 10);
+        const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+        const hashedPassword = await bcrypt.hash(newPassword, 10);
 
         const updatedUser = await User.findOneAndUpdate(
             {

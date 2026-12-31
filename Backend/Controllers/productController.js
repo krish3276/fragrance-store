@@ -556,6 +556,59 @@ const updateProduct = async (req, res, next) => {
     }
 };
 
+const RESTOCK_ALERT_BATCH_SIZE = 5;
+
+const dispatchRestockAlerts = async ({ product, variantId }) => {
+    const updatedVariant = product.variants.id(variantId);
+    const sizeLabel = updatedVariant?.size ? ` (${updatedVariant.size})` : "";
+    const clientBase = getFrontendUrl();
+    const productUrl = `${clientBase}/product/${product.slug}`;
+
+    const failedIds = [];
+
+    while (true) {
+        const batch = [];
+        for (let i = 0; i < RESTOCK_ALERT_BATCH_SIZE; i += 1) {
+            const filter = { product: product._id, variantId, status: "pending" };
+            if (failedIds.length > 0) {
+                filter._id = { $nin: failedIds };
+            }
+            const claimed = await StockAlert.findOneAndUpdate(
+                filter,
+                { $set: { status: "processing" } },
+                { returnDocument: "after" }
+            );
+            if (!claimed) break;
+            batch.push(claimed);
+        }
+
+        if (batch.length === 0) break;
+
+        await Promise.allSettled(
+            batch.map(async (alert) => {
+                try {
+                    await sendEmail({
+                        to: alert.email,
+                        subject: `${product.name}${sizeLabel} is back in stock — Aurelia`,
+                        text: `Good news! ${product.name}${sizeLabel} is now back in stock. Shop it here: ${productUrl}`
+                    });
+                    await StockAlert.updateOne(
+                        { _id: alert._id, status: "processing" },
+                        { $set: { status: "notified", notifiedAt: new Date() } }
+                    );
+                } catch (emailErr) {
+                    failedIds.push(alert._id);
+                    console.error("Failed to send restock alert email:", emailErr?.message || emailErr);
+                    await StockAlert.updateOne(
+                        { _id: alert._id, status: "processing" },
+                        { $set: { status: "pending" } }
+                    );
+                }
+            })
+        );
+    }
+};
+
 /**
  * PATCH /api/admin/products/:productId/variants/:variantId/stock
  * Dedicated atomic stock update endpoint for a single variant.
@@ -582,35 +635,9 @@ const updateVariantStock = async (req, res, next) => {
         }
 
         if (stock > 0) {
-            const pendingAlerts = await StockAlert.find({
-                product: product._id,
-                variantId,
-                status: "pending"
+            void dispatchRestockAlerts({ product, variantId }).catch((err) => {
+                console.error("Failed to dispatch restock alerts:", err?.message || err);
             });
-
-            if (pendingAlerts.length > 0) {
-                const updatedVariant = product.variants.id(variantId);
-                const sizeLabel = updatedVariant?.size ? ` (${updatedVariant.size})` : "";
-                const clientBase = getFrontendUrl();
-                const productUrl = `${clientBase}/product/${product.slug}`;
-
-                await Promise.allSettled(
-                    pendingAlerts.map(async (alert) => {
-                        try {
-                            await sendEmail({
-                                to: alert.email,
-                                subject: `${product.name}${sizeLabel} is back in stock — Aurelia`,
-                                text: `Good news! ${product.name}${sizeLabel} is now back in stock. Shop it here: ${productUrl}`
-                            });
-                            alert.status = "notified";
-                            alert.notifiedAt = new Date();
-                            await alert.save();
-                        } catch (emailErr) {
-                            console.error("Failed to send restock alert email:", emailErr.message);
-                        }
-                    })
-                );
-            }
         }
 
         return sendSuccess(res, {

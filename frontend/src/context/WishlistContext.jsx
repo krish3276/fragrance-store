@@ -5,7 +5,7 @@ import { useAuth } from "./AuthContext";
 const WishlistContext = createContext(null);
 
 export function WishlistProvider({ children }) {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
     const [products, setProducts] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -26,9 +26,6 @@ export function WishlistProvider({ children }) {
             if (err?.response?.status === 401) {
                 setProducts([]);
                 setError("");
-                if (typeof logout === "function") {
-                    logout();
-                }
                 return;
             }
             setError(
@@ -38,7 +35,7 @@ export function WishlistProvider({ children }) {
         } finally {
             setLoading(false);
         }
-    }, [user, logout]);
+    }, [user]);
 
     useEffect(() => {
         refreshWishlist();
