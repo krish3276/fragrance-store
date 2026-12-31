@@ -267,9 +267,9 @@ describe("CheckoutPage", () => {
         expect(screen.getByText("₹49")).toBeInTheDocument();
         r1.unmount();
 
-        // 2. ₹999 -> ₹49 shipping (strictly > ₹999 required for Free)
+        // 2. ₹999 -> Free shipping (>= ₹999 qualifies for Free)
         const r2 = renderWithSubtotal(99900);
-        expect(screen.getByText("₹49")).toBeInTheDocument();
+        expect(screen.getByText("Free")).toBeInTheDocument();
         r2.unmount();
 
         // 3. ₹1,000 -> Free shipping
@@ -277,7 +277,7 @@ describe("CheckoutPage", () => {
         expect(screen.getByText("Free")).toBeInTheDocument();
         r3.unmount();
 
-        // 4. ₹1,199 with ₹200 discount -> net ₹999 -> ₹49 shipping
+        // 4. ₹1,199 with ₹200 discount -> net ₹999 -> Free shipping
         API.post.mockImplementation((url) => {
             if (url === "/coupons/validate") {
                 return Promise.resolve({
@@ -291,7 +291,7 @@ describe("CheckoutPage", () => {
         await user.type(screen.getByPlaceholderText(/coupon code/i), "SHIP200");
         await user.click(screen.getByRole("button", { name: /^Apply$/i }));
         await waitFor(() => {
-            expect(screen.getByText("₹49")).toBeInTheDocument();
+            expect(screen.getByText("Free")).toBeInTheDocument();
         });
         r4.unmount();
     });

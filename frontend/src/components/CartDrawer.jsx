@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2, Truck, X } from "lucide-react";
@@ -7,15 +7,36 @@ import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import CartSuggestions from "./CartSuggestions";
 
-const FREE_SHIPPING_THRESHOLD = 99900; // ₹999 in paise
+const DEFAULT_FREE_SHIPPING_THRESHOLD = 99900; // ₹999 in paise fallback
 
 export default function CartDrawer({ open, onClose }) {
     const { user } = useAuth();
     const { items, subtotal, refreshCart } = useCart();
     const [busyKey, setBusyKey] = useState(null);
+    const [freeShippingThreshold, setFreeShippingThreshold] = useState(DEFAULT_FREE_SHIPPING_THRESHOLD);
 
-    const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-    const progressPercent = Math.min(100, Math.round((subtotal / FREE_SHIPPING_THRESHOLD) * 100));
+    useEffect(() => {
+        if (!open) return;
+        let active = true;
+        API.get("/settings")
+            .then((res) => {
+                if (!active) return;
+                const threshold = res.data?.data?.settings?.freeShippingThreshold;
+                if (typeof threshold === "number" && threshold >= 0) {
+                    setFreeShippingThreshold(threshold);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, [open]);
+
+    const remainingForFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
+    const progressPercent =
+        freeShippingThreshold > 0
+            ? Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100))
+            : 100;
 
     const handleQuantity = async (item, nextQty) => {
         const key = `${item.productId}:${item.variantId}`;

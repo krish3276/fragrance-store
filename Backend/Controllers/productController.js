@@ -361,6 +361,32 @@ const adminGetProduct = async (req, res, next) => {
     }
 };
 
+const validateCategoryReference = async (category) => {
+    if (!mongoose.Types.ObjectId.isValid(category)) {
+        throw new AppError("Invalid category id", 400, "INVALID_ID");
+    }
+    const categoryExists = await Category.exists({ _id: category });
+    if (!categoryExists) {
+        throw new AppError("Referenced category does not exist", 404, "NOT_FOUND");
+    }
+};
+
+const validateCollectionsReferences = async (collections) => {
+    if (!Array.isArray(collections)) {
+        throw new AppError("collections must be an array", 400, "VALIDATION_ERROR");
+    }
+    if (collections.length === 0) return;
+
+    const invalidCollection = collections.some((id) => !mongoose.Types.ObjectId.isValid(id));
+    if (invalidCollection) {
+        throw new AppError("Invalid collection id in collections", 400, "INVALID_ID");
+    }
+    const foundCount = await Collection.countDocuments({ _id: { $in: collections } });
+    if (foundCount !== new Set(collections.map(String)).size) {
+        throw new AppError("One or more referenced collections do not exist", 404, "NOT_FOUND");
+    }
+};
+
 /**
  * POST /api/admin/products
  */
@@ -391,24 +417,10 @@ const createProduct = async (req, res, next) => {
             );
         }
 
-        if (!mongoose.Types.ObjectId.isValid(category)) {
-            throw new AppError("Invalid category id", 400, "INVALID_ID");
-        }
+        await validateCategoryReference(category);
 
-        const categoryExists = await Category.exists({ _id: category });
-        if (!categoryExists) {
-            throw new AppError("Referenced category does not exist", 404, "NOT_FOUND");
-        }
-
-        if (Array.isArray(collections) && collections.length > 0) {
-            const invalidCollection = collections.some((id) => !mongoose.Types.ObjectId.isValid(id));
-            if (invalidCollection) {
-                throw new AppError("Invalid collection id in collections", 400, "INVALID_ID");
-            }
-            const foundCount = await Collection.countDocuments({ _id: { $in: collections } });
-            if (foundCount !== new Set(collections.map(String)).size) {
-                throw new AppError("One or more referenced collections do not exist", 404, "NOT_FOUND");
-            }
+        if (collections !== undefined) {
+            await validateCollectionsReferences(collections);
         }
 
         if (!Array.isArray(variants) || variants.length === 0) {
@@ -470,6 +482,14 @@ const updateProduct = async (req, res, next) => {
         const existingProduct = await Product.findById(productId);
         if (!existingProduct) {
             throw new AppError("Product not found", 404, "NOT_FOUND");
+        }
+
+        if (req.body.category !== undefined) {
+            await validateCategoryReference(req.body.category);
+        }
+
+        if (req.body.collections !== undefined) {
+            await validateCollectionsReferences(req.body.collections);
         }
 
         const updatableFields = [

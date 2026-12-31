@@ -1667,19 +1667,19 @@ describe("Backend Integration Suite (TEST_MONGO_URI)", () => {
             assert.equal(ord998.totalAmount, 104700);
 
             const ord999 = await placeForVariant(1);
-            assert.equal(ord999.shippingCharge, 4900);
-            assert.equal(ord999.totalAmount, 104800);
+            assert.equal(ord999.shippingCharge, 0);
+            assert.equal(ord999.totalAmount, 99900);
 
             const ord1000 = await placeForVariant(2);
             assert.equal(ord1000.shippingCharge, 0);
             assert.equal(ord1000.totalAmount, 100000);
 
-            // ₹1,199 - ₹200 discount = ₹999 net merchandise -> ₹49 shipping
+            // ₹1,199 - ₹200 discount = ₹999 net merchandise -> Free shipping (>= ₹999)
             const ordDiscounted999 = await placeForVariant(3, coupon.code);
             assert.equal(ordDiscounted999.subtotal, 119900);
             assert.equal(ordDiscounted999.discount, 20000);
-            assert.equal(ordDiscounted999.shippingCharge, 4900);
-            assert.equal(ordDiscounted999.totalAmount, 104800);
+            assert.equal(ordDiscounted999.shippingCharge, 0);
+            assert.equal(ordDiscounted999.totalAmount, 99900);
         });
     });
 });

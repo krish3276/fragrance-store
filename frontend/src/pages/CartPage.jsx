@@ -33,10 +33,10 @@ export default function CartPage() {
     const defaultShipping = settings.defaultShippingCharge ?? 4900;
     const discount = couponData?.discount || 0;
     const netMerchandise = Math.max(0, subtotal - discount);
-    const shippingCharge = items.length === 0 ? 0 : netMerchandise > threshold ? 0 : defaultShipping;
+    const shippingCharge = items.length === 0 ? 0 : netMerchandise >= threshold ? 0 : defaultShipping;
     const estimatedTotal = netMerchandise + shippingCharge;
     const remainingForFree = Math.max(0, threshold - netMerchandise);
-    const progressPct = Math.min(100, Math.round((netMerchandise / threshold) * 100));
+    const progressPct = threshold > 0 ? Math.min(100, Math.round((netMerchandise / threshold) * 100)) : 100;
 
     const handleQuantity = async (item, nextQty) => {
         const key = `${item.productId}:${item.variantId}`;
